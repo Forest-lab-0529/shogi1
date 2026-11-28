@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>オンライン将棋</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; padding:0; }
+  body { font-family: "Hiragino Sans","Noto Sans JP",sans-serif; background:#f5efe3; color:#2b2118; }
+  button { font-family: inherit; cursor: pointer; }
+  .hidden { display:none !important; }
+
+  /* ===== header / user bar ===== */
+  #userBar { background:#3b2a1a; color:#fff; padding:10px 14px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  #userBar .appTitle { font-weight:800; font-size:18px; letter-spacing:.05em; }
+  #userBar .uName { font-size:15px; }
+  #userBar .uName b { font-size:17px; }
+  #nameChangeBtn { background:#6b4e2e; color:#fff; border:1px solid #a07c4f; border-radius:8px; padding:3px 10px; font-size:12px; }
+  #userStats { margin-left:auto; font-size:14px; background:#553d24; padding:5px 12px; border-radius:999px; }
+  #userStats b { color:#ffd98a; }
+  #connStatus { font-size:11px; opacity:.85; width:100%; }
+
+  .screen { max-width:560px; margin:0 auto; padding:12px 10px 40px; }
+  h2.secTitle { font-size:16px; margin:18px 2px 8px; border-left:5px solid #b5894a; padding-left:8px; }
+
+  /* ===== lobby boards ===== */
+  #boards { display:flex; flex-direction:column; gap:10px; }
+  .boardCard { background:#fffdf7; border:2px solid #d8c39a; border-radius:14px; padding:12px; box-shadow:0 2px 6px rgba(80,55,20,.12); }
+  .boardCard.playing { border-color:#c96f2e; }
+  .boardCard.mine { border-color:#2e8b57; background:#f4fbf6; }
+  .boardCard .bcHead { display:flex; align-items:center; gap:8px; }
+  .boardCard .bcNo { font-weight:800; font-size:16px; }
+  .badge { font-size:11px; font-weight:700; padding:3px 9px; border-radius:999px; color:#fff; }
+  .badge.empty { background:#9a8f7d; } .badge.waiting { background:#2e8b57; }
+  .badge.playing { background:#c96f2e; } .badge.finished { background:#555; }
+  .badge.fromKifu { background:#7b4fc9; }
+  .bcPlayers { font-size:14px; margin:8px 0 4px; line-height:1.5; }
+  .bcMeta { font-size:12px; color:#77644a; }
+  .bcBtns { margin-top:9px; display:flex; gap:8px; flex-wrap:wrap; }
+  .btn { border:none; border-radius:10px; padding:10px 16px; font-size:15px; font-weight:700; }
+  .btnPrimary { background:#2e8b57; color:#fff; }
+  .btnJoin { background:#c96f2e; color:#fff; }
+  .btnGhost { background:#efe6d2; color:#5a4630; border:1px solid #d8c39a; }
+  .btnDanger { background:#c0392b; color:#fff; }
+  .btn:disabled { opacity:.45; }
+
+  /* ===== kifu list ===== */
+  #kifuList { display:flex; flex-direction:column; gap:8px; }
+  .kifuCard { background:#fffdf7; border:1.5px solid #d8c39a; border-radius:12px; padding:10px 12px; display:flex; align-items:center; gap:10px; }
+  .kifuCard .kInfo { flex:1; font-size:13px; line-height:1.5; }
+  .kifuCard .kInfo b { font-size:14px; }
+  .emptyNote { font-size:13px; color:#77644a; padding:8px 2px; }
+
+  /* ===== game screen ===== */
+  #gameTopBar { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  #gameTitle { font-weight:800; font-size:16px; flex:1; }
+  #oppMsg { text-align:center; font-size:13px; color:#77644a; min-height:19px; margin-bottom:2px; }
+  #myMsg { text-align:center; font-weight:800; font-size:16px; padding:8px; border-radius:10px; background:#efe6d2; margin-top:8px; }
+  #myMsg:empty { display:none; }
+  #myMsg.myTurn { background:#ffe9a8; }
+  #myCheckBanner { text-align:center; font-weight:900; font-size:19px; padding:10px; border-radius:10px; background:#c0392b; color:#fff; margin-top:8px; animation:blink 1s infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.65} }
+  #fromKifuBanner { text-align:center; font-weight:700; font-size:13px; padding:8px; border-radius:10px; background:#e7dcff; color:#4a2b8a; margin-bottom:8px; border:1.5px solid #7b4fc9; }
+  #disconnectBanner { text-align:center; font-weight:700; font-size:13px; padding:8px; border-radius:10px; background:#fff3cd; color:#7a5a00; margin-bottom:8px; border:1.5px solid #d9a400; }
+
+  .handRow { display:flex; align-items:center; gap:6px; min-height:46px; padding:4px 2px; }
+  .handRow .hLabel { font-size:12px; color:#77644a; width:64px; flex:none; line-height:1.3; }
+  .handPieces { display:flex; gap:5px; flex-wrap:wrap; }
+  .handPiece { background:#f3d9a4; border:1.5px solid #b5894a; border-radius:8px; padding:6px 9px; font-size:17px; font-weight:700; position:relative; user-select:none; touch-action:none; }
+  .handPiece .cnt { font-size:11px; color:#c0392b; font-weight:900; margin-left:2px; }
+  .handPiece.selected { background:#ffcf5e; outline:3px solid #e67e22; }
+  .handPiece.mine { cursor:pointer; }
+
+  #boardWrap { position:relative; width:min(94vw,470px); margin:2px auto; }
+  #board, #board2 { display:grid; grid-template-columns:repeat(9,1fr); background:#e3b96f; border:3px solid #8a6a33; border-radius:6px; overflow:hidden; touch-action:none; user-select:none; }
+  .cell { aspect-ratio: 1 / 1.12; border:1px solid rgba(120,85,30,.55); display:flex; align-items:center; justify-content:center; position:relative; }
+  .cell.target::after { content:""; width:34%; height:30%; border-radius:50%; background:rgba(46,139,87,.55); position:absolute; }
+  .cell.targetCapture::after { content:""; width:78%; height:72%; border-radius:50%; background:transparent; border:4px solid rgba(192,57,43,.65); position:absolute; }
+  .cell.lastMove { background:rgba(255,160,60,.45); }
+  .piece { font-size:clamp(19px, 6.4vw, 30px); font-weight:800; color:#2b2118; line-height:1; pointer-events:none; text-shadow:0 1px 0 #fff8; display:flex; align-items:center; justify-content:center; width:100%; height:100%; text-align:center; }
+  .piece.two { font-size:clamp(10px, 3.3vw, 16px); letter-spacing:-1.5px; }
+  .piece.gote { transform: rotate(180deg); }
+  .piece.promoted { color:#c0392b; }
+  .piece.selected { filter:drop-shadow(0 0 5px #e67e22); transform: scale(1.18); }
+  .piece.gote.selected { transform: rotate(180deg) scale(1.18); }
+  .piece.kingInCheck { animation:kingBlink .6s infinite; }
+  @keyframes kingBlink { 0%,100%{ filter:none; } 50%{ filter:drop-shadow(0 0 7px red) brightness(1.4); } }
+  #dragGhost { position:fixed; z-index:60; font-size:34px; font-weight:800; pointer-events:none; display:none; transform:translate(-50%,-55%); text-shadow:0 2px 6px rgba(0,0,0,.4); }
+
+  #gameBtns { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; justify-content:center; }
+  #moveInfo { text-align:center; font-size:13px; color:#77644a; margin-top:8px; }
+
+  /* ===== kifu viewer ===== */
+  #viewerBtns { display:flex; gap:6px; justify-content:center; margin:12px 0 6px; flex-wrap:wrap; }
+  #viewerBtns .btn { padding:10px 13px; font-size:14px; }
+  #viewerPos { text-align:center; font-weight:800; font-size:15px; }
+  #viewerMoveText { text-align:center; font-size:14px; color:#5a4630; min-height:20px; margin-top:2px;}
+  #startFromHereBtn { width:100%; margin-top:14px; padding:15px; font-size:17px; }
+
+  /* ===== modal ===== */
+  .modalBack { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:80; display:flex; align-items:center; justify-content:center; padding:18px; }
+  .modalBox { background:#fffdf7; border-radius:16px; padding:20px; width:100%; max-width:400px; box-shadow:0 8px 30px rgba(0,0,0,.35); }
+  .modalBox h3 { margin:0 0 10px; font-size:17px; }
+  .modalBox p { font-size:14px; line-height:1.6; }
+  .modalBox input[type=text] { width:100%; font-size:17px; padding:11px; border:2px solid #d8c39a; border-radius:10px; margin:8px 0 12px; }
+  .modalBtns { display:flex; gap:8px; }
+  .modalBtns .btn { flex:1; }
+  #promoteBtns { display:flex; gap:10px; }
+  #promoteBtns .btn { flex:1; padding:18px; font-size:19px; }
+  #resultBox .winnerText { font-size:21px; font-weight:900; text-align:center; margin:8px 0; }
+
+  /* ===== kifu viewer layout ===== */
+  #viewerMain { display:flex; gap:8px; align-items:flex-start; }
+  #viewerBoardCol { flex:1 1 auto; min-width:0; }
+  #screenKifu #boardWrap { width:100%; margin:2px 0; }
+  #kifuMovesPanel { flex:0 0 150px; max-height:540px; overflow-y:auto; background:#fffdf7; border:1.5px solid #d8c39a; border-radius:10px; }
+  .kmHead { display:flex; font-size:11px; font-weight:700; color:#77644a; padding:6px 4px; border-bottom:2px solid #d8c39a; position:sticky; top:0; background:#fffdf7; }
+  .kmCellHead { flex:1; }
+  .kmRow { display:flex; border-bottom:1px solid #f0e6cd; }
+  .kmNo { width:24px; flex:none; font-size:11px; color:#aa9a7d; padding:6px 2px; text-align:right; }
+  .kmCell { flex:1; min-width:0; padding:6px 3px; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .kmCell[data-vidx] { cursor:pointer; }
+  .kmCell.cur { background:#ffe9a8; font-weight:800; border-radius:4px; }
+  @media (max-width:480px){ #kifuMovesPanel { flex-basis:132px; } .kmCell { font-size:11px; } }
+</style>
+</head>
+<body>
+
+<div id="userBar">
+  <span class="appTitle">♟ オンライン将棋</span>
+  <span class="uName"><b id="dispName">…</b> さん <button id="nameChangeBtn">名前変更</button></span>
+  <span id="userStats">読み込み中…</span>
+  <span id="connStatus"></span>
+</div>
+
+<!-- ============ LOBBY ============ -->
+<div id="screenLobby" class="screen">
+  <h2 class="secTitle">対局盤（全5盤）</h2>
+  <div id="boards"></div>
+
+  <h2 class="secTitle">棋譜モード（過去の対局）</h2>
+  <div id="kifuList"><div class="emptyNote">読み込み中…</div></div>
+  <p class="emptyNote">棋譜は最大100件まで保存され、古いものから自動で消えます。</p>
+</div>
+
+<!-- ============ GAME ============ -->
+<div id="screenGame" class="screen hidden">
+  <div id="gameTopBar">
+    <button class="btn btnGhost" id="backToLobbyBtn">← ロビー</button>
+    <span id="gameTitle">対局盤</span>
+  </div>
+  <div id="fromKifuBanner" class="hidden"></div>
+  <div id="disconnectBanner" class="hidden"></div>
+  <div id="oppMsg"></div>
+
+  <div class="handRow"><span class="hLabel" id="oppHandLabel">相手の持ち駒</span><div class="handPieces" id="oppHand"></div></div>
+  <div id="boardWrap"><div id="board"></div></div>
+  <div class="handRow"><span class="hLabel" id="myHandLabel">自分の持ち駒</span><div class="handPieces" id="myHand"></div></div>
+
+  <div id="myCheckBanner" class="hidden">⚠ 王手！</div>
+  <div id="myMsg"></div>
+  <div id="moveInfo"></div>
+  <div id="gameBtns">
+    <button class="btn btnDanger hidden" id="resignBtn">投了する</button>
+    <button class="btn btnGhost hidden" id="leaveWaitingBtn">席を外す</button>
+  </div>
+</div>
+
+<!-- ============ KIFU VIEWER ============ -->
+<div id="screenKifu" class="screen hidden">
+  <div id="gameTopBar">
+    <button class="btn btnGhost" id="kifuBackBtn">← ロビー</button>
+    <span id="gameTitle">棋譜モード</span>
+  </div>
+  <div id="kifuMeta" class="emptyNote"></div>
+  <div id="fromKifuBanner2" class="hidden" style="text-align:center;font-weight:700;font-size:13px;padding:8px;border-radius:10px;background:#e7dcff;color:#4a2b8a;margin-bottom:8px;border:1.5px solid #7b4fc9;"></div>
+  <div id="viewerMain">
+    <div id="viewerBoardCol">
+      <div class="handRow"><span class="hLabel">△後手の持ち駒</span><div class="handPieces" id="vOppHand"></div></div>
+      <div id="boardWrap"><div id="board2"></div></div>
+      <div class="handRow"><span class="hLabel">▲先手の持ち駒</span><div class="handPieces" id="vMyHand"></div></div>
+    </div>
+    <div id="kifuMovesPanel">
+      <div class="kmHead"><span class="kmNo"></span><span class="kmCellHead">▲先手</span><span class="kmCellHead">△後手</span></div>
+      <div id="kifuMovesList"></div>
+    </div>
+  </div>
+  <div id="viewerPos">0手目</div>
+  <div id="viewerMoveText">開始局面</div>
+  <div id="viewerBtns">
+    <button class="btn btnGhost" id="vFirst">|◀ 最初</button>
+    <button class="btn btnGhost" id="vPrev">◀ 一手戻る</button>
+    <button class="btn btnGhost" id="vNext">一手進む ▶</button>
+    <button class="btn btnGhost" id="vLast">最後 ▶|</button>
+  </div>
+  <button class="btn btnPrimary" id="startFromHereBtn">ここから開始！（この局面で対局を募集）</button>
+  <p class="emptyNote">押すと、空いている対局盤にこの局面がセットされ、相手の参加を待ちます。あなたは次に指す側（手番側）の席に座ります。</p>
+</div>
+
+<div id="dragGhost"></div>
+
+<!-- name modal -->
+<div id="nameModal" class="modalBack hidden">
+  <div class="modalBox">
+    <h3>名前を入力してください</h3>
+    <p>この名前がロビーや対局に表示されます。最初の一度だけ聞きます（あとから変更できます）。</p>
+    <input type="text" id="nameInput" placeholder="例：たけし" maxlength="16">
+    <div class="modalBtns"><button class="btn btnPrimary" id="nameSaveBtn">決定</button></div>
+  </div>
+</div>
+
+<!-- promote modal -->
+<div id="promoteModal" class="modalBack hidden">
+  <div class="modalBox">
+    <h3>成りますか？</h3>
+    <div id="promoteBtns">
+      <button class="btn btnPrimary" id="promoteYes">成る</button>
+      <button class="btn btnGhost" id="promoteNo">成らない</button>
+    </div>
+  </div>
+</div>
+
+<!-- confirm modal -->
+<div id="confirmModal" class="modalBack hidden">
+  <div class="modalBox">
+    <h3 id="confirmTitle"></h3>
+    <p id="confirmText"></p>
+    <div class="modalBtns">
+      <button class="btn btnGhost" id="confirmNo">やめる</button>
+      <button class="btn btnDanger" id="confirmYes">はい</button>
+    </div>
+  </div>
+</div>
+
+<!-- result modal -->
+<div id="resultModal" class="modalBack hidden">
+  <div class="modalBox" id="resultBox">
+    <h3 style="text-align:center;">対局終了</h3>
+    <div class="winnerText" id="resultText"></div>
+    <p id="resultReason" style="text-align:center;"></p>
+    <div class="modalBtns"><button class="btn btnPrimary" id="resultOkBtn">ロビーへ戻る</button></div>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+"use strict";
+var FIREBASE_CONFIG = { apiKey: "AIzaSyBEzr_WZU7TUXzFGOaX8Zrd7SdiTHVRoL8", authDomain: "nishiki-recycle.firebaseapp.com", projectId: "nishiki-recycle", storageBucket: "nishiki-recycle.firebasestorage.app", messagingSenderId: "451978918576", appId: "1:451978918576:web:741839146de16294949975" };
+</script>
+<script>
+"use strict";
+/* ================= 将棋エンジン（純粋関数） =================
+   盤: board[81], index = y*9+x。x=0が9筋, x=8が1筋。y=0が一段目（後手側）, y=8が九段目（先手側）。
+   駒コード: "sFU" のように 所有者(s=先手,g=後手) + 種類。空きマスは "" 。
+   仕様: 王（玉）を取ったら勝ち。王手は警告のみで、受けない手も指せる（詰み判定なし）。 */
+// === ENGINE START ===
+var PROMOTE_MAP = {FU:"TO",KY:"NY",KE:"NK",GI:"NG",KA:"UM",HI:"RY"};
+var DEMOTE_MAP = {TO:"FU",NY:"KY",NK:"KE",NG:"GI",UM:"KA",RY:"HI"};
+var BASE_TYPES = ["FU","KY","KE","GI","KI","KA","HI","OU"];
+var PIECE_KANJI = {FU:"歩",KY:"香",KE:"桂",GI:"銀",KI:"金",KA:"角",HI:"飛",OU:"玉",TO:"と",NY:"成香",NK:"成桂",NG:"成銀",UM:"馬",RY:"龍"};
+var RANK_KANJI = ["一","二","三","四","五","六","七","八","九"];
+
+function opp(side){ return side==="s" ? "g" : "s"; }
+function ownerOf(cell){ return cell ? cell.charAt(0) : null; }
+function typeOf(cell){ return cell ? cell.slice(1) : null; }
+function inBoard(x,y){ return x>=0 && x<9 && y>=0 && y<9; }
+
+function initialState(){
+  var b = new Array(81).fill("");
+  var back = ["KY","KE","GI","KI","OU","KI","GI","KE","KY"];
+  for(var x=0;x<9;x++){ b[0*9+x]="g"+back[x]; b[8*9+x]="s"+back[x]; b[2*9+x]="gFU"; b[6*9+x]="sFU"; }
+  b[1*9+1]="gHI"; b[1*9+7]="gKA"; b[7*9+1]="sKA"; b[7*9+7]="sHI";
+  return { board:b, hands:{ s:{}, g:{} }, turn:"s" };
+}
+function cloneState(st){
+  return { board: st.board.slice(), hands:{ s:Object.assign({},st.hands.s), g:Object.assign({},st.hands.g) }, turn: st.turn };
+}
+/* 先手視点の移動定義を返す。後手は180度回転させる */
+function moveDef(type){
+  var gold = [[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[0,1]];
+  switch(type){
+    case "FU": return {step:[[0,-1]], slide:[]};
+    case "KY": return {step:[], slide:[[0,-1]]};
+    case "KE": return {step:[[-1,-2],[1,-2]], slide:[]};
+    case "GI": return {step:[[-1,-1],[0,-1],[1,-1],[-1,1],[1,1]], slide:[]};
+    case "KI": case "TO": case "NY": case "NK": case "NG": return {step:gold, slide:[]};
+    case "KA": return {step:[], slide:[[-1,-1],[1,-1],[-1,1],[1,1]]};
+    case "HI": return {step:[], slide:[[0,-1],[0,1],[-1,0],[1,0]]};
+    case "UM": return {step:[[0,-1],[0,1],[-1,0],[1,0]], slide:[[-1,-1],[1,-1],[-1,1],[1,1]]};
+    case "RY": return {step:[[-1,-1],[1,-1],[-1,1],[1,1]], slide:[[0,-1],[0,1],[-1,0],[1,0]]};
+    case "OU": return {step:[[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]], slide:[]};
+  }
+  return {step:[], slide:[]};
+}
+function dirFor(side, d){ return side==="s" ? d : [-d[0], -d[1]]; }
+
+/* idx の駒が移動（攻撃）できるマス一覧。自分の駒があるマスは含まない（滑り駒は最初の駒で止まる） */
+function pieceTargets(board, idx){
+  var cell = board[idx]; if(!cell) return [];
+  var side = ownerOf(cell), type = typeOf(cell);
+  var x = idx%9, y = Math.floor(idx/9);
+  var def = moveDef(type), out = [];
+  def.step.forEach(function(d){ var dd=dirFor(side,d), nx=x+dd[0], ny=y+dd[1];
+    if(inBoard(nx,ny)){ var t=board[ny*9+nx]; if(!t || ownerOf(t)!==side) out.push(ny*9+nx); } });
+  def.slide.forEach(function(d){ var dd=dirFor(side,d), nx=x, ny=y;
+    while(true){ nx+=dd[0]; ny+=dd[1]; if(!inBoard(nx,ny)) break; var t=board[ny*9+nx];
+      if(!t){ out.push(ny*9+nx); } else { if(ownerOf(t)!==side) out.push(ny*9+nx); break; } } });
+  return out;
+}
+function isInCheck(state, side){
+  var king = side+"OU", kIdx = state.board.indexOf(king);
+  if(kIdx<0) return false;
+  var enemy = opp(side);
+  for(var i=0;i<81;i++){
+    var c = state.board[i];
+    if(c && ownerOf(c)===enemy){
+      if(pieceTargets(state.board, i).indexOf(kIdx)>=0) return true;
+    }
+  }
+  return false;
+}
+function inPromoteZone(side, idx){ var y=Math.floor(idx/9); return side==="s" ? y<=2 : y>=6; }
+function canPromoteType(type){ return !!PROMOTE_MAP[type]; }
+function mustPromote(side, type, toIdx){
+  var y = Math.floor(toIdx/9);
+  if(type==="FU"||type==="KY") return side==="s" ? y===0 : y===8;
+  if(type==="KE") return side==="s" ? y<=1 : y>=7;
+  return false;
+}
+function dropAllowed(state, side, type, toIdx){
+  if(state.board[toIdx]) return false;
+  var y = Math.floor(toIdx/9);
+  if(type==="FU"||type==="KY"){ if(side==="s" && y===0) return false; if(side==="g" && y===8) return false; }
+  if(type==="KE"){ if(side==="s" && y<=1) return false; if(side==="g" && y>=7) return false; }
+  if(type==="FU"){ /* 二歩 */
+    var x = toIdx%9;
+    for(var yy=0; yy<9; yy++){ if(state.board[yy*9+x]===side+"FU") return false; }
+  }
+  return true;
+}
+/* 合法手一覧。move = {from:idx(-1=打ち), piece:種類(移動前), drop:bool, to:idx} */
+function legalMoves(state, side){
+  var moves = [];
+  for(var i=0;i<81;i++){
+    var c = state.board[i];
+    if(c && ownerOf(c)===side){
+      var tg = pieceTargets(state.board, i);
+      for(var j=0;j<tg.length;j++) moves.push({from:i, piece:typeOf(c), drop:false, to:tg[j]});
+    }
+  }
+  var hand = state.hands[side] || {};
+  Object.keys(hand).forEach(function(t){
+    if(hand[t]>0){
+      for(var k=0;k<81;k++) if(dropAllowed(state, side, t, k)) moves.push({from:-1, piece:t, drop:true, to:k});
+    }
+  });
+  return moves;
+}
+function targetsFrom(state, side, fromIdx){
+  return legalMoves(state, side).filter(function(m){ return m.from===fromIdx; });
+}
+function dropTargets(state, side, type){
+  return legalMoves(state, side).filter(function(m){ return m.drop && m.piece===type; });
+}
+/* 手を適用した新状態と詳細を返す。move.promote を参照する */
+function applyMove(state, move){
+  var st = cloneState(state);
+  var side = state.turn;
+  var captured = "";
+  var target = st.board[move.to];
+  if(target) captured = target;
+  if(move.drop){
+    st.hands[side][move.piece] = (st.hands[side][move.piece]||0) - 1;
+    if(st.hands[side][move.piece]<=0) delete st.hands[side][move.piece];
+    st.board[move.to] = side + move.piece;
+  } else {
+    st.board[move.from] = "";
+    var newType = move.piece;
+    if(move.promote && PROMOTE_MAP[move.piece]) newType = PROMOTE_MAP[move.piece];
+    st.board[move.to] = side + newType;
+  }
+  var capturedKing = false, capturedBase = "";
+  if(captured){
+    if(typeOf(captured)==="OU") capturedKing = true;
+    else { capturedBase = DEMOTE_MAP[typeOf(captured)] || typeOf(captured); st.hands[side][capturedBase] = (st.hands[side][capturedBase]||0)+1; }
+  }
+  st.turn = opp(side);
+  return { state: st, captured: captured, capturedKing: capturedKing };
+}
+function moveText(side, move, captured){
+  var mark = side==="s" ? "▲" : "△";
+  var tx = 9 - (move.to%9), ty = Math.floor(move.to/9)+1;
+  var s = mark + tx + RANK_KANJI[ty-1] + PIECE_KANJI[move.piece];
+  if(move.drop) s += "打";
+  else if(move.promote) s += "成";
+  if(captured) s += "（" + PIECE_KANJI[typeOf(captured)] + "を取る）";
+  return s;
+}
+/* 棋譜 moves 配列を startState から再生し、各手数時点の状態配列を返す（states[0]=開始局面） */
+function replayStates(startState, moves){
+  var states = [cloneState(startState)];
+  var cur = cloneState(startState);
+  for(var i=0;i<moves.length;i++){
+    var mv = moves[i];
+    var r = applyMove(cur, {from:mv.from, piece:mv.piece, drop:mv.drop, to:mv.to, promote:mv.promote});
+    cur = r.state;
+    states.push(cloneState(cur));
+  }
+  return states;
+}
+// === ENGINE END ===
+</script>
+<script>
+"use strict";
+/* ================= アプリ本体 ================= */
+var $ = function(id){ return document.getElementById(id); };
+var db = null, myUid = null, myName = localStorage.getItem("shogi_name") || "";
+var myStats = { games:0, wins:0, losses:0 };
+var boardsData = {};           // boardId -> data|null
+var currentBoardId = null;     // 開いている盤
+var currentBoard = null;       // その盤の最新データ
+var unsubBoard = null, unsubBoards = null, unsubKifu = null;
+var kifuListData = [];
+var heartbeatTimer = null, disconnectTimer = null;
+var resultShownFor = "";
+var BOARD_IDS = ["board1","board2","board3","board4","board5"];
+
+function setConn(msg){ $("connStatus").textContent = msg; }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function fmtDate(ts){ if(!ts) return ""; var d=new Date(ts); return (d.getMonth()+1)+"/"+d.getDate()+" "+("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2); }
+function beep(freq, dur, delay){
+  try{
+    var Ctx = window.AudioContext || window.webkitAudioContext; if(!Ctx) return;
+    var ctx = beep._ctx || (beep._ctx = new Ctx());
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = freq; o.type="sine"; g.gain.value = 0.12;
+    o.connect(g); g.connect(ctx.destination);
+    var t = ctx.currentTime + (delay||0);
+    o.start(t); g.gain.exponentialRampToValueAtTime(0.001, t+dur); o.stop(t+dur);
+  }catch(e){}
+}
+function soundMove(){ beep(660, .07, 0); }
+function soundCheck(){ beep(880, .12, 0); beep(880, .12, .18); if(navigator.vibrate) navigator.vibrate([80,60,80]); }
+function showScreen(name){
+  $("screenLobby").classList.toggle("hidden", name!=="lobby");
+  $("screenGame").classList.toggle("hidden", name!=="game");
+  $("screenKifu").classList.toggle("hidden", name!=="kifu");
+  window.scrollTo(0,0);
+}
+
+/* ---------- 身元（匿名認証。使えない環境では端末内IDに自動で切り替え） ---------- */
+function localUid(){
+  var u = localStorage.getItem("shogi_local_uid");
+  if(!u){ u = "local-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,12); localStorage.setItem("shogi_local_uid", u); }
+  return u;
+}
+function initFirebase(){
+  try{
+    firebase.initializeApp(FIREBASE_CONFIG);
+    db = firebase.firestore();
+  }catch(e){ setConn("接続エラー：Firebaseに接続できませんでした"); return; }
+  var auth = firebase.auth();
+  auth.onAuthStateChanged(function(user){
+    if(user){ setIdentity(user.uid, "匿名認証"); }
+  });
+  auth.signInAnonymously().catch(function(){
+    /* 匿名認証が未有効化のプロジェクトでは端末内IDで続行（IDは推測できないランダム値） */
+    setIdentity(localUid(), "端末内ID（匿名認証が有効になると自動で切り替わります）");
+  });
+  setTimeout(function(){ if(!myUid) setIdentity(localUid(), "端末内ID"); }, 6000);
+}
+var identityDone = false;
+function setIdentity(uid, how){
+  if(identityDone) return; identityDone = true; myUid = uid;
+  setConn("接続中…（本人確認：" + how + "）");
+  if(!myName){ $("nameModal").classList.remove("hidden"); $("nameInput").focus(); }
+  else { afterIdentity(); }
+}
+$("nameSaveBtn").addEventListener("click", function(){
+  var v = $("nameInput").value.trim();
+  if(!v){ $("nameInput").focus(); return; }
+  myName = v.slice(0,16); localStorage.setItem("shogi_name", myName);
+  $("nameModal").classList.add("hidden");
+  afterIdentity();
+});
+$("nameChangeBtn").addEventListener("click", function(){
+  $("nameInput").value = myName;
+  $("nameModal").classList.remove("hidden"); $("nameInput").focus();
+});
+function afterIdentity(){
+  $("dispName").textContent = myName;
+  var ref = db.collection("shogi_users").doc(myUid);
+  ref.get().then(function(snap){
+    if(snap.exists){ myStats = Object.assign({games:0,wins:0,losses:0}, snap.data()); if(snap.data().name!==myName) ref.update({name:myName}); }
+    else { ref.set({ name:myName, games:0, wins:0, losses:0, createdAt: Date.now() }); }
+    renderUserBar();
+  }).catch(function(){ renderUserBar(); });
+  ref.onSnapshot(function(snap){ if(snap.exists){ myStats = Object.assign({games:0,wins:0,losses:0}, snap.data()); renderUserBar(); } });
+  subscribeLobby();
+  ensureBoards();
+}
+function renderUserBar(){
+  $("dispName").textContent = myName || "…";
+  var rate = myStats.games>0 ? Math.round(myStats.wins/myStats.games*100) : 0;
+  $("userStats").innerHTML = "<b>" + myStats.wins + "勝</b> " + myStats.losses + "敗 ／ 勝率 <b>" + rate + "%</b>（" + myStats.games + "対局）";
+}
+
+/* ---------- ロビー（5盤） ---------- */
+function boardRef(id){ return db.collection("shogi_boards").doc(id); }
+function ensureBoards(){
+  BOARD_IDS.forEach(function(id){
+    boardRef(id).get().then(function(s){ if(!s.exists) boardRef(id).set({ status:"empty" }); }).catch(function(){});
+  });
+}
+function subscribeLobby(){
+  if(unsubBoards) return;
+  unsubBoards = db.collection("shogi_boards").onSnapshot(function(qs){
+    qs.forEach(function(d){ boardsData[d.id] = d.data(); });
+    setConn("接続中（ロビー同期中）");
+    renderLobby();
+  }, function(){ setConn("接続が切れています。再読み込みしてください"); });
+  unsubKifu = db.collection("shogi_kifu").orderBy("date","desc").limit(100).onSnapshot(function(qs){
+    kifuListData = []; qs.forEach(function(d){ var o=d.data(); o.id=d.id; kifuListData.push(o); });
+    renderKifuList();
+  }, function(){});
+}
+function sideName(data, side){
+  var p = side==="s" ? data.sente : data.gote;
+  return p ? p.name : null;
+}
+function mySideIn(data){
+  if(!data) return null;
+  if(data.sente && data.sente.uid===myUid) return "s";
+  if(data.gote && data.gote.uid===myUid) return "g";
+  return null;
+}
+function renderLobby(){
+  var wrap = $("boards"); wrap.innerHTML = "";
+  BOARD_IDS.forEach(function(id, i){
+    var d = boardsData[id];
+    var card = document.createElement("div");
+    if(!d || d.status==="empty"){
+      card.className = "boardCard";
+      card.innerHTML = '<div class="bcHead"><span class="bcNo">対局盤 ' + (i+1) + '</span><span class="badge empty">空き</span></div>' +
+        '<div class="bcPlayers">どなたでも座れます</div>' +
+        '<div class="bcBtns"><button class="btn btnPrimary">この盤に座る（先手）</button></div>';
+      card.querySelector("button").addEventListener("click", function(){ sitBoard(id, null); });
+    } else {
+      var mine = mySideIn(d);
+      card.className = "boardCard" + (d.status==="playing" ? " playing" : "") + (mine ? " mine" : "");
+      var badge = d.status==="waiting" ? '<span class="badge waiting">対戦相手を募集中</span>'
+        : d.status==="playing" ? '<span class="badge playing">対戦中</span>'
+        : '<span class="badge finished">終了</span>';
+      var fromBadge = d.startFrom ? ' <span class="badge fromKifu">途中棋譜からスタート（' + d.startFrom.atMove + '手目から）</span>' : '';
+      var players = "▲先手：" + esc(sideName(d,"s") || "（空き）") + "　△後手：" + esc(sideName(d,"g") || "（空き）");
+      var meta = "";
+      if(d.status==="playing") meta = (d.moves? d.moves.length:0) + "手目まで進行中";
+      if(d.status==="finished") meta = "勝者：" + esc(d.winnerName||"") + "（" + reasonText(d.winReason) + "）";
+      if(d.status==="waiting"){
+        var seen = (d.sente && d.sente.uid===((d.sente||{}).uid)) ? 0 : 0;
+        meta = "参加するとすぐに対局が始まります";
+      }
+      var btns = "";
+      if(mine) btns = '<button class="btn btnPrimary" data-act="open">自分の対局を開く</button>';
+      else if(d.status==="waiting"){
+        var freeSide = d.sente ? "g" : "s";
+        btns = '<button class="btn btnJoin" data-act="join">参加する（' + (freeSide==="s" ? "先手" : "後手") + '）</button>';
+      }
+      /* 観戦モードはなし：対戦中・終了の盤はボタンなし（終了した盤は当事者がロビーに戻ると自動で片付く） */
+      card.innerHTML = '<div class="bcHead"><span class="bcNo">対局盤 ' + (i+1) + '</span>' + badge + fromBadge + '</div>' +
+        '<div class="bcPlayers">' + players + '</div><div class="bcMeta">' + esc(meta) + '</div><div class="bcBtns">' + btns + '</div>';
+      card.querySelectorAll("button").forEach(function(b){
+        b.addEventListener("click", function(){
+          var act = b.getAttribute("data-act");
+          if(act==="join") sitBoard(id, null);
+          else if(act==="open") openBoard(id);
+        });
+      });
+    }
+    wrap.appendChild(card);
+  });
+}
+function reasonText(r){
+  return r==="king" ? "王（玉）を取りました" : r==="resign" ? "投了" : r==="disconnect" ? "通信切れ" : r||"";
+}
+function renderKifuList(){
+  var wrap = $("kifuList"); wrap.innerHTML = "";
+  if(!kifuListData.length){ wrap.innerHTML = '<div class="emptyNote">まだ棋譜がありません。対局が終わると、ここに残ります。</div>'; return; }
+  kifuListData.forEach(function(k){
+    var card = document.createElement("div");
+    card.className = "kifuCard";
+    var from = k.startFrom ? ' <span class="badge fromKifu">途中開始あり</span>' : "";
+    card.innerHTML = '<div class="kInfo"><b>▲' + esc(k.senteName) + " vs △" + esc(k.goteName) + '</b>' + from + '<br>' +
+      fmtDate(k.date) + " ／ " + (k.moves?k.moves.length:0) + "手 ／ 勝者：" + esc(k.winnerName||"") + "（" + esc(reasonText(k.winReason)) + "）</div>" +
+      '<button class="btn btnGhost">棋譜を見る</button>';
+    card.querySelector("button").addEventListener("click", function(){ openKifu(k); });
+    wrap.appendChild(card);
+  });
+}
+
+/* ---------- 盤への着席 ---------- */
+function emptyGameFields(){
+  var st = initialState();
+  return { board: st.board, hands: st.hands, turn: "s", moves: [] };
+}
+function sitBoard(boardId, startPayload){
+  if(!myUid || !myName) return;
+  var ref = boardRef(boardId);
+  db.runTransaction(function(tx){
+    return tx.get(ref).then(function(snap){
+      var d = snap.exists ? snap.data() : { status:"empty" };
+      if(d.status==="finished") throw new Error("この盤は終了しています。片付けを待ってください");
+      if(mySideIn(d)) return "already";
+      if(d.status==="empty" || !d.status){
+        var base;
+        if(startPayload){
+          base = { board: startPayload.state.board, hands: startPayload.state.hands, turn: startPayload.state.turn,
+                   moves: startPayload.moves, startFrom: startPayload.startFrom };
+        } else {
+          base = emptyGameFields(); base.startFrom = null;
+        }
+        var starterSide = startPayload ? startPayload.state.turn : "s";
+        var doc = { status:"waiting", board: base.board, hands: base.hands, turn: base.turn, moves: base.moves,
+          startState: startPayload ? startPayload.startState : { board: base.board, hands: base.hands, turn: "s" },
+          startFrom: base.startFrom, sente:null, gote:null, senteSeen:0, goteSeen:0, senteLeft:false, goteLeft:false,
+          winner:null, winnerName:null, winReason:null, finisherUid:null, createdAt: Date.now() };
+        doc[starterSide==="s" ? "sente" : "gote"] = { uid: myUid, name: myName };
+        doc[starterSide==="s" ? "senteSeen" : "goteSeen"] = Date.now();
+        tx.set(ref, doc);
+        return "seated";
+      }
+      if(d.status==="waiting"){
+        var freeSide = d.sente ? "g" : "s";
+        var upd = { status:"playing" };
+        upd[freeSide==="s" ? "sente" : "gote"] = { uid: myUid, name: myName };
+        upd[freeSide==="s" ? "senteSeen" : "goteSeen"] = Date.now();
+        upd.senteLeft = false; upd.goteLeft = false;
+        tx.update(ref, upd);
+        return "joined";
+      }
+      throw new Error("対戦中です");
+    });
+  }).then(function(){
+    openBoard(boardId);
+  }).catch(function(e){ alert(e.message || "座れませんでした"); });
+}
+function clearBoard(boardId){
+  boardRef(boardId).set({ status:"empty" }).then(function(){ renderLobby(); }).catch(function(){});
+}
+</script>
+<script>
+"use strict";
+/* ================= 盤面描画（対局・棋譜ビューア共用） ================= */
+function renderInto(boardEl, state, opts){
+  opts = opts || {};
+  var flip = !!opts.flip;
+  boardEl.innerHTML = "";
+  var targetMap = opts.targetMap || {};   // idx -> "move"|"capture"
+  var checkSide = opts.checkSide || null; // 王手がかかっている側
+  for(var dy=0; dy<9; dy++){
+    for(var dx=0; dx<9; dx++){
+      var lx = flip ? 8-dx : dx, ly = flip ? 8-dy : dy;
+      var idx = ly*9+lx;
+      var cell = document.createElement("div");
+      cell.className = "cell";
+      cell.dataset.idx = idx;
+      if(targetMap[idx]==="move") cell.classList.add("target");
+      if(targetMap[idx]==="capture") cell.classList.add("targetCapture");
+      if(opts.lastTo===idx) cell.classList.add("lastMove");
+      var c = state.board[idx];
+      if(c){
+        var sp = document.createElement("span");
+        var side = ownerOf(c), type = typeOf(c);
+        sp.className = "piece" + (side==="g" ? " gote" : "") + (DEMOTE_MAP[type] ? " promoted" : "") + (PIECE_KANJI[type].length>=2 ? " two" : "");
+        sp.textContent = (type==="OU") ? (side==="s" ? "王" : "玉") : PIECE_KANJI[type];
+        if(opts.selectedIdx===idx) sp.classList.add("selected");
+        if(checkSide===side && type==="OU") sp.classList.add("kingInCheck");
+        cell.appendChild(sp);
+      }
+      boardEl.appendChild(cell);
+    }
+  }
+}
+function renderHand(el, state, side, opts){
+  opts = opts || {};
+  el.innerHTML = "";
+  var hand = state.hands[side] || {};
+  var order = ["HI","KA","KI","GI","KE","KY","FU"];
+  order.forEach(function(t){
+    var n = hand[t]||0; if(!n) return;
+    var d = document.createElement("div");
+    d.className = "handPiece" + (opts.selectable ? " mine" : "") + (opts.selectedType===t ? " selected" : "");
+    d.dataset.htype = t;
+    d.innerHTML = PIECE_KANJI[t] + (n>1 ? '<span class="cnt">×'+n+'</span>' : "");
+    el.appendChild(d);
+  });
+  if(!el.children.length) el.innerHTML = '<span style="font-size:12px;color:#aa9a7d;">なし</span>';
+}
+function docToState(d){
+  return { board: (d.board||[]).slice(), hands: JSON.parse(JSON.stringify(d.hands||{s:{},g:{}})), turn: d.turn || "s" };
+}
+
+/* ================= 対局画面 ================= */
+var sel = null;             // {kind:'board', idx} | {kind:'hand', type}
+var selMoves = [];          // 選択中駒の合法手
+var pendingMove = null;
+var lastSeenMoveCount = -1;
+var myViewSide = "s";
+
+function openBoard(boardId){
+  currentBoardId = boardId; sel = null; selMoves = []; lastSeenMoveCount = -1;
+  showScreen("game");
+  if(unsubBoard) unsubBoard();
+  unsubBoard = boardRef(boardId).onSnapshot(function(snap){
+    if(!snap.exists){ goLobby(); return; }
+    currentBoard = snap.data();
+    if(currentBoard.status==="empty"){ goLobby(); return; }
+    renderGame();
+  }, function(){});
+  startHeartbeat();
+  startDisconnectWatch();
+}
+function goLobby(){
+  /* 対局が終わった盤は、ロビーに戻るときに自動で片付ける */
+  var finishedId = (currentBoard && currentBoard.status==="finished" && mySideIn(currentBoard)) ? currentBoardId : null;
+  if(unsubBoard){ unsubBoard(); unsubBoard = null; }
+  stopTimers();
+  currentBoardId = null; currentBoard = null;
+  showScreen("lobby");
+  if(finishedId) clearBoard(finishedId);
+  renderLobby();
+}
+$("backToLobbyBtn").addEventListener("click", function(){
+  var d = currentBoard; if(!d){ goLobby(); return; }
+  var mine = mySideIn(d);
+  if(d.status==="playing" && mine){
+    showConfirm("ロビーに戻りますか？", "対局中に離席すると、通信が切れた側の負けとして処理されます。本当に戻りますか？", function(){
+      var upd = {}; upd[mine==="s" ? "senteLeft" : "goteLeft"] = true;
+      boardRef(currentBoardId).update(upd).catch(function(){});
+      goLobby();
+    });
+    return;
+  }
+  if(d.status==="waiting" && mine){ leaveWaiting(); return; }
+  goLobby();
+});
+function leaveWaiting(){
+  var id = currentBoardId;
+  boardRef(id).set({ status:"empty" }).catch(function(){}).finally(function(){ goLobby(); });
+}
+$("leaveWaitingBtn").addEventListener("click", leaveWaiting);
+
+function renderGame(){
+  var d = currentBoard; if(!d) return;
+  var boardNo = BOARD_IDS.indexOf(currentBoardId)+1;
+  $("gameTitle").textContent = "対局盤 " + boardNo;
+  var mine = mySideIn(d);
+  myViewSide = mine || "s";
+  var state = docToState(d);
+  var moves = d.moves || [];
+
+  /* 途中棋譜バナー */
+  if(d.startFrom){
+    $("fromKifuBanner").classList.remove("hidden");
+    $("fromKifuBanner").textContent = "📌 途中棋譜からスタート：" + d.startFrom.atMove + "手目の局面から開始した対局です" +
+      (d.startFrom.fromLabel ? "（元の棋譜：" + d.startFrom.fromLabel + "）" : "");
+  } else $("fromKifuBanner").classList.add("hidden");
+
+  /* 王手判定 */
+  var inChk = (d.status==="playing") ? isInCheck(state, state.turn) : false;
+
+  /* メッセージ配置：自分向けは盤の下に、相手向けは盤の上に控えめに表示する */
+  var oppMsg = $("oppMsg"), myMsg = $("myMsg"), myChk = $("myCheckBanner");
+  oppMsg.textContent = ""; myMsg.textContent = ""; myMsg.classList.remove("myTurn"); myChk.classList.add("hidden");
+  if(d.status==="waiting"){
+    myMsg.textContent = mine ? "対戦相手を待っています…" : "この盤は対戦相手を募集しています";
+  } else if(d.status==="finished"){
+    myMsg.textContent = "対局終了：勝者 " + (d.winnerName||"") + "（" + reasonText(d.winReason) + "）";
+  } else if(d.status==="playing"){
+    if(mine && d.turn===mine){ myMsg.textContent = "あなたの番です"; myMsg.classList.add("myTurn"); }
+    else oppMsg.textContent = (sideName(d, d.turn) || "相手") + " さんの番です";
+    if(inChk){
+      if(mine && state.turn===mine){
+        myChk.classList.remove("hidden");
+        myChk.textContent = "⚠ 王手！ あなたの" + (mine==="s" ? "王" : "玉") + "が狙われています";
+      } else {
+        oppMsg.textContent = "王手がかかっています（" + (state.turn==="s" ? "▲先手" : "△後手") + "）" + (oppMsg.textContent ? " ／ " + oppMsg.textContent : "");
+      }
+    }
+  }
+  if(moves.length!==lastSeenMoveCount){
+    if(lastSeenMoveCount>=0 && d.status==="playing"){
+      if(inChk) soundCheck(); else soundMove();
+    }
+    lastSeenMoveCount = moves.length;
+  }
+
+  /* 結果モーダル（自分の対局が終わったとき一度だけ） */
+  if(d.status==="finished" && mine){
+    var key = currentBoardId + ":" + (d.createdAt||0) + ":" + moves.length;
+    if(resultShownFor!==key){
+      resultShownFor = key;
+      var iWon = (d.winner === myUid);
+      $("resultText").textContent = iWon ? "🎉 あなたの勝ちです！" : "あなたの負けです";
+      $("resultReason").textContent = "勝者：" + (d.winnerName||"") + "（" + reasonText(d.winReason) + "）";
+      $("resultModal").classList.remove("hidden");
+      if(iWon) soundCheck();
+    }
+  }
+
+  /* 選択中ターゲット */
+  var targetMap = {};
+  if(sel && mine && d.status==="playing" && d.turn===mine){
+    selMoves.forEach(function(m){ targetMap[m.to] = state.board[m.to] ? "capture" : "move"; });
+  } else { sel = null; selMoves = []; }
+
+  renderInto($("board"), state, {
+    flip: myViewSide==="g",
+    selectedIdx: sel && sel.kind==="board" ? sel.idx : -1,
+    targetMap: targetMap,
+    lastTo: moves.length ? moves[moves.length-1].to : -1,
+    checkSide: inChk ? state.turn : null
+  });
+  var oppSide = opp(myViewSide);
+  $("oppHandLabel").textContent = (oppSide==="s" ? "▲" : "△") + (sideName(d,oppSide)||"相手") + " の持ち駒";
+  $("myHandLabel").textContent = (myViewSide==="s" ? "▲" : "△") + (sideName(d,myViewSide)||"自分") + " の持ち駒";
+  var canPlay = !!(mine && d.status==="playing" && d.turn===mine);
+  renderHand($("oppHand"), state, oppSide, {});
+  renderHand($("myHand"), state, myViewSide, { selectable: canPlay, selectedType: sel && sel.kind==="hand" ? sel.type : null });
+
+  $("moveInfo").textContent = moves.length ? (moves.length + "手目 ／ 最終手：" + moves[moves.length-1].text) : "まだ指されていません";
+  $("resignBtn").classList.toggle("hidden", !(mine && d.status==="playing"));
+  $("leaveWaitingBtn").classList.toggle("hidden", !(mine && d.status==="waiting"));
+  updateDisconnectBanner();
+}
+$("resultOkBtn").addEventListener("click", function(){ $("resultModal").classList.add("hidden"); goLobby(); });
+
+/* ---------- 指し手の入力（タップ＆フリック両対応） ---------- */
+function currentLegalForSelection(){
+  var d = currentBoard; if(!d) return [];
+  var state = docToState(d); var mine = mySideIn(d);
+  if(!mine || d.turn!==mine) return [];
+  if(sel.kind==="board") return targetsFrom(state, mine, sel.idx);
+  return dropTargets(state, mine, sel.type);
+}
+function selectBoardPiece(idx){
+  sel = { kind:"board", idx: idx };
+  selMoves = currentLegalForSelection();
+  renderGame();
+}
+function tryMove(move){
+  var d = currentBoard; var mine = mySideIn(d);
+  var state = docToState(d);
+  var canP = !move.drop && canPromoteType(move.piece) && (inPromoteZone(mine, move.from) || inPromoteZone(mine, move.to));
+  var mustP = !move.drop && mustPromote(mine, move.piece, move.to);
+  if(mustP){ submitMove(Object.assign({}, move, {promote:true})); return; }
+  if(canP){
+    pendingMove = move;
+    $("promoteModal").classList.remove("hidden");
+    return;
+  }
+  submitMove(Object.assign({}, move, {promote:false}));
+}
+$("promoteYes").addEventListener("click", function(){ $("promoteModal").classList.add("hidden"); if(pendingMove) submitMove(Object.assign({}, pendingMove, {promote:true})); pendingMove=null; });
+$("promoteNo").addEventListener("click", function(){ $("promoteModal").classList.add("hidden"); if(pendingMove) submitMove(Object.assign({}, pendingMove, {promote:false})); pendingMove=null; });
+
+function submitMove(move){
+  var boardId = currentBoardId, d0 = currentBoard, mine = mySideIn(d0);
+  if(!mine) return;
+  sel = null; selMoves = [];
+  var ref = boardRef(boardId);
+  db.runTransaction(function(tx){
+    return tx.get(ref).then(function(snap){
+      var d = snap.data();
+      if(!d || d.status!=="playing" || d.turn!==mine) throw new Error("今は指せません");
+      var state = docToState(d);
+      var legal = legalMoves(state, mine).filter(function(m){
+        return m.from===move.from && m.to===move.to && m.piece===move.piece && m.drop===move.drop;
+      });
+      if(!legal.length) throw new Error("その手は指せません");
+      var mv = legal[0]; mv.promote = !!move.promote;
+      var res = applyMove(state, mv);
+      var rec = { n:(d.moves||[]).length+1, side:mine, from:mv.from, piece:mv.piece, drop:mv.drop, to:mv.to,
+                  promote:!!mv.promote, captured: res.captured || "", text: moveText(mine, mv, res.captured||"") };
+      var upd = { board: res.state.board, hands: res.state.hands, turn: res.state.turn,
+                  moves: (d.moves||[]).concat([rec]) };
+      upd[mine==="s" ? "senteSeen" : "goteSeen"] = Date.now();
+      if(res.capturedKing){
+        upd.status = "finished"; upd.winner = myUid; upd.winnerName = myName; upd.winReason = "king"; upd.finisherUid = myUid;
+      }
+      tx.update(ref, upd);
+      return res.capturedKing;
+    });
+  }).then(function(won){
+    if(won) finalizeGame(boardId);
+  }).catch(function(e){ alert(e.message||"指せませんでした"); renderGame(); });
+}
+
+/* ---------- 終局処理（記録・戦績・棋譜保存は終局を確定させた側が一度だけ） ---------- */
+function finalizeGame(boardId){
+  var ref = boardRef(boardId);
+  ref.get().then(function(snap){
+    var d = snap.data();
+    if(!d || d.status!=="finished" || d.finisherUid!==myUid || d.statsDone) return;
+    return ref.update({ statsDone:true }).then(function(){
+      var winnerUid = d.winner;
+      var loserUid = (d.sente && d.sente.uid===winnerUid) ? (d.gote||{}).uid : (d.sente||{}).uid;
+      var inc = firebase.firestore.FieldValue.increment;
+      var jobs = [];
+      if(winnerUid) jobs.push(db.collection("shogi_users").doc(winnerUid).set({ games:inc(1), wins:inc(1) }, { merge:true }));
+      if(loserUid) jobs.push(db.collection("shogi_users").doc(loserUid).set({ games:inc(1), losses:inc(1) }, { merge:true }));
+      jobs.push(db.collection("shogi_kifu").add({
+        senteName: sideName(d,"s")||"", goteName: sideName(d,"g")||"",
+        senteUid: (d.sente||{}).uid||"", goteUid: (d.gote||{}).uid||"",
+        winner: winnerUid||"", winnerName: d.winnerName||"", winReason: d.winReason||"",
+        moves: d.moves||[], startState: d.startState || null, startFrom: d.startFrom || null,
+        date: Date.now()
+      }).then(function(){ trimKifu(); }));
+      return Promise.all(jobs);
+    });
+  }).catch(function(){});
+}
+function trimKifu(){
+  db.collection("shogi_kifu").orderBy("date","asc").get().then(function(qs){
+    var excess = qs.size - 100;
+    if(excess<=0) return;
+    var batch = db.batch(), n = 0;
+    qs.forEach(function(doc){ if(n<excess){ batch.delete(doc.ref); n++; } });
+    return batch.commit();
+  }).catch(function(){});
+}
+
+/* ---------- 投了 ---------- */
+$("resignBtn").addEventListener("click", function(){
+  showConfirm("投了しますか？", "投了すると、この対局はあなたの負けになります。待ったはできません。", function(){
+    var boardId = currentBoardId, d0 = currentBoard, mine = mySideIn(d0);
+    if(!mine) return;
+    var winnerSide = opp(mine);
+    var ref = boardRef(boardId);
+    db.runTransaction(function(tx){
+      return tx.get(ref).then(function(snap){
+        var d = snap.data();
+        if(!d || d.status!=="playing") throw new Error("対局は終わっています");
+        tx.update(ref, { status:"finished", winner: (winnerSide==="s"? d.sente : d.gote).uid,
+          winnerName: sideName(d, winnerSide), winReason:"resign", finisherUid: myUid });
+      });
+    }).then(function(){ finalizeGame(boardId); }).catch(function(){});
+  });
+});
+
+/* ---------- 通信（ハートビート＆切断負け） ---------- */
+function startHeartbeat(){
+  stopTimers();
+  heartbeatTimer = setInterval(function(){
+    var d = currentBoard; if(!d || !currentBoardId) return;
+    var mine = mySideIn(d);
+    if(!mine || (d.status!=="playing" && d.status!=="waiting")) return;
+    var upd = {}; upd[mine==="s" ? "senteSeen" : "goteSeen"] = Date.now(); upd[mine==="s" ? "senteLeft" : "goteLeft"] = false;
+    boardRef(currentBoardId).update(upd).catch(function(){});
+  }, 4000);
+}
+function startDisconnectWatch(){
+  disconnectTimer = setInterval(function(){
+    var d = currentBoard; if(!d || d.status!=="playing") return;
+    var mine = mySideIn(d); if(!mine) return;
+    updateDisconnectBanner();
+    var os = opp(mine);
+    var oppSeen = os==="s" ? d.senteSeen : d.goteSeen;
+    var oppLeft = os==="s" ? d.senteLeft : d.goteLeft;
+    if(oppLeft || (oppSeen && Date.now()-oppSeen > 30000)) claimDisconnectWin();
+  }, 2000);
+}
+function stopTimers(){
+  if(heartbeatTimer) clearInterval(heartbeatTimer);
+  if(disconnectTimer) clearInterval(disconnectTimer);
+  heartbeatTimer = disconnectTimer = null;
+}
+function updateDisconnectBanner(){
+  var d = currentBoard, el = $("disconnectBanner");
+  if(!d || d.status!=="playing"){ el.classList.add("hidden"); return; }
+  var mine = mySideIn(d); if(!mine){ el.classList.add("hidden"); return; }
+  var os = opp(mine);
+  var oppSeen = os==="s" ? d.senteSeen : d.goteSeen;
+  var oppLeft = os==="s" ? d.senteLeft : d.goteLeft;
+  var stale = oppSeen ? Date.now()-oppSeen : 0;
+  if(oppLeft){ el.classList.remove("hidden"); el.textContent = "相手が離席しました。まもなく通信切れで勝ち判定になります…"; }
+  else if(stale > 10000){ el.classList.remove("hidden"); el.textContent = "相手の通信が途切れています… あと約" + Math.max(0, Math.ceil((30000-stale)/1000)) + "秒で勝ち判定になります"; }
+  else el.classList.add("hidden");
+}
+function claimDisconnectWin(){
+  var boardId = currentBoardId, d0 = currentBoard, mine = mySideIn(d0);
+  if(!mine || !d0 || d0.status!=="playing") return;
+  var ref = boardRef(boardId);
+  db.runTransaction(function(tx){
+    return tx.get(ref).then(function(snap){
+      var d = snap.data();
+      if(!d || d.status!=="playing") return;
+      var os = opp(mine);
+      var oppSeen = os==="s" ? d.senteSeen : d.goteSeen;
+      var oppLeft = os==="s" ? d.senteLeft : d.goteLeft;
+      if(!(oppLeft || (oppSeen && Date.now()-oppSeen > 30000))) return;
+      tx.update(ref, { status:"finished", winner: myUid, winnerName: myName, winReason:"disconnect", finisherUid: myUid });
+      return true;
+    });
+  }).then(function(claimed){ if(claimed) finalizeGame(boardId); }).catch(function(){});
+}
+window.addEventListener("pagehide", function(){
+  var d = currentBoard; if(!d || !currentBoardId) return;
+  var mine = mySideIn(d);
+  if(mine && (d.status==="playing" || d.status==="waiting")){
+    var upd = {}; upd[mine==="s" ? "senteLeft" : "goteLeft"] = true;
+    boardRef(currentBoardId).update(upd).catch(function(){});
+  }
+});
+
+/* ---------- 確認モーダル ---------- */
+var confirmCb = null;
+function showConfirm(title, text, cb){
+  $("confirmTitle").textContent = title; $("confirmText").textContent = text; confirmCb = cb;
+  $("confirmModal").classList.remove("hidden");
+}
+$("confirmNo").addEventListener("click", function(){ $("confirmModal").classList.add("hidden"); confirmCb = null; });
+$("confirmYes").addEventListener("click", function(){ $("confirmModal").classList.add("hidden"); if(confirmCb) confirmCb(); confirmCb = null; });
+
+/* ---------- タップ＆フリック入力 ---------- */
+(function(){
+  var boardEl = $("board");
+  var drag = null; // {startX,startY,active,fromIdx}
+  function cellIdxFromPoint(x, y){
+    var el = document.elementFromPoint(x, y);
+    var cell = el && el.closest ? el.closest(".cell") : null;
+    if(!cell || !boardEl.contains(cell)) return -1;
+    return parseInt(cell.dataset.idx, 10);
+  }
+  function canPlayNow(){
+    var d = currentBoard; if(!d || d.status!=="playing") return false;
+    var mine = mySideIn(d); return !!(mine && d.turn===mine);
+  }
+  boardEl.addEventListener("pointerdown", function(e){
+    if(!canPlayNow()) return;
+    var cell = e.target.closest(".cell"); if(!cell) return;
+    var idx = parseInt(cell.dataset.idx, 10);
+    var d = currentBoard, mine = mySideIn(d), state = docToState(d);
+    /* 選択中の行き先タップ → 指す */
+    if(sel){
+      var mv = selMoves.filter(function(m){ return m.to===idx; })[0];
+      if(mv){ tryMove(mv); return; }
+    }
+    var c = state.board[idx];
+    if(c && ownerOf(c)===mine){
+      selectBoardPiece(idx);
+      drag = { startX:e.clientX, startY:e.clientY, active:false };
+      boardEl.setPointerCapture(e.pointerId);
+    } else { sel = null; selMoves = []; renderGame(); }
+  });
+  boardEl.addEventListener("pointermove", function(e){
+    if(!drag || !sel || sel.kind!=="board") return;
+    var dx = e.clientX-drag.startX, dy = e.clientY-drag.startY;
+    if(!drag.active && Math.hypot(dx,dy) > 12){
+      drag.active = true;
+      var gh = $("dragGhost");
+      var state = docToState(currentBoard);
+      var t = typeOf(state.board[sel.idx]);
+      gh.textContent = t==="OU" ? (myViewSide==="s"?"王":"玉") : PIECE_KANJI[t];
+      gh.style.display = "block";
+    }
+    if(drag.active){ var gh2 = $("dragGhost"); gh2.style.left = e.clientX+"px"; gh2.style.top = e.clientY+"px"; }
+  });
+  boardEl.addEventListener("pointerup", function(e){
+    if(!drag) return;
+    var wasActive = drag.active; drag = null;
+    $("dragGhost").style.display = "none";
+    if(wasActive && sel){
+      var idx = cellIdxFromPoint(e.clientX, e.clientY);
+      var mv = selMoves.filter(function(m){ return m.to===idx; })[0];
+      if(mv) tryMove(mv);
+    }
+  });
+  boardEl.addEventListener("pointercancel", function(){ drag = null; $("dragGhost").style.display = "none"; });
+
+  /* 持ち駒：タップで選択→盤タップで打つ／ドラッグでも打てる */
+  var handDrag = null;
+  $("myHand").addEventListener("pointerdown", function(e){
+    if(!canPlayNow()) return;
+    var hp = e.target.closest(".handPiece"); if(!hp) return;
+    sel = { kind:"hand", type: hp.dataset.htype };
+    selMoves = currentLegalForSelection();
+    renderGame();
+    handDrag = { startX:e.clientX, startY:e.clientY, active:false };
+  });
+  window.addEventListener("pointermove", function(e){
+    if(!handDrag || !sel || sel.kind!=="hand") return;
+    var dx = e.clientX-handDrag.startX, dy = e.clientY-handDrag.startY;
+    if(!handDrag.active && Math.hypot(dx,dy) > 12){
+      handDrag.active = true;
+      var gh = $("dragGhost"); gh.textContent = PIECE_KANJI[sel.type]; gh.style.display = "block";
+    }
+    if(handDrag.active){ var gh2 = $("dragGhost"); gh2.style.left = e.clientX+"px"; gh2.style.top = e.clientY+"px"; }
+  });
+  window.addEventListener("pointerup", function(e){
+    if(!handDrag) return;
+    var wasActive = handDrag.active; handDrag = null;
+    $("dragGhost").style.display = "none";
+    if(wasActive && sel && sel.kind==="hand"){
+      var idx = cellIdxFromPoint(e.clientX, e.clientY);
+      var mv = selMoves.filter(function(m){ return m.to===idx; })[0];
+      if(mv) tryMove(mv);
+    }
+  });
+})();
+</script>
+<script>
+"use strict";
+/* ================= 棋譜モード（再生＆ここから開始） ================= */
+var viewer = null; // {kifu, states, idx}
+function openKifu(k){
+  var startState = k.startState ? { board:k.startState.board.slice(), hands: JSON.parse(JSON.stringify(k.startState.hands)), turn:k.startState.turn }
+                                 : initialState();
+  var states = replayStates(startState, k.moves||[]);
+  viewer = { kifu:k, states:states, idx:0, startState:startState };
+  showScreen("kifu");
+  $("kifuMeta").innerHTML = "<b>▲" + esc(k.senteName) + " vs △" + esc(k.goteName) + "</b> ／ " + fmtDate(k.date) +
+    " ／ 勝者：" + esc(k.winnerName||"") + "（" + esc(reasonText(k.winReason)) + "）";
+  if(k.startFrom){
+    var b = $("fromKifuBanner2");
+    b.classList.remove("hidden");
+    b.textContent = "📌 この棋譜は途中局面（" + k.startFrom.atMove + "手目）から始まった対局です";
+  } else $("fromKifuBanner2").classList.add("hidden");
+  buildKifuMovesList();
+  renderViewer();
+}
+/* 右側の棋譜リスト：先手・後手の2列で並べ、タップでその手の盤面へ進める */
+function shortMoveText(m){ return (m.text || "").replace(/^[▲△]/, ""); }
+function buildKifuMovesList(){
+  var list = $("kifuMovesList"); if(!list || !viewer) return;
+  list.innerHTML = "";
+  var moves = viewer.kifu.moves || [];
+  var rows = [], i = 0;
+  while(i < moves.length){
+    var row = { no: rows.length + 1, s: null, g: null };
+    if(moves[i].side === "s"){
+      row.s = { move: moves[i], idx: i + 1 }; i++;
+      if(i < moves.length && moves[i].side === "g"){ row.g = { move: moves[i], idx: i + 1 }; i++; }
+    } else { row.g = { move: moves[i], idx: i + 1 }; i++; }
+    rows.push(row);
+  }
+  rows.forEach(function(r){
+    var div = document.createElement("div");
+    div.className = "kmRow";
+    var html = '<span class="kmNo">' + r.no + '</span>';
+    html += r.s ? '<span class="kmCell s" data-vidx="' + r.s.idx + '">' + esc(shortMoveText(r.s.move)) + '</span>' : '<span class="kmCell"></span>';
+    html += r.g ? '<span class="kmCell g" data-vidx="' + r.g.idx + '">' + esc(shortMoveText(r.g.move)) + '</span>' : '<span class="kmCell"></span>';
+    div.innerHTML = html;
+    list.appendChild(div);
+  });
+  list.querySelectorAll(".kmCell[data-vidx]").forEach(function(c){
+    c.addEventListener("click", function(){
+      viewer.idx = parseInt(c.getAttribute("data-vidx"), 10);
+      renderViewer();
+    });
+  });
+}
+function renderViewer(){
+  if(!viewer) return;
+  var st = viewer.states[viewer.idx];
+  var moves = viewer.kifu.moves || [];
+  renderInto($("board2"), st, { flip:false, lastTo: viewer.idx>0 ? moves[viewer.idx-1].to : -1,
+    checkSide: isInCheck(st, st.turn) ? st.turn : null });
+  renderHand($("vOppHand"), st, "g", {});
+  renderHand($("vMyHand"), st, "s", {});
+  $("viewerPos").textContent = viewer.idx + "手目 ／ 全" + moves.length + "手";
+  $("viewerMoveText").textContent = viewer.idx===0 ? "開始局面" : moves[viewer.idx-1].text;
+  /* 棋譜リスト側の現在位置ハイライト */
+  var listEl = $("kifuMovesList");
+  if(listEl){
+    var cur = null;
+    listEl.querySelectorAll(".kmCell[data-vidx]").forEach(function(c){
+      var on = parseInt(c.getAttribute("data-vidx"), 10) === viewer.idx;
+      c.classList.toggle("cur", on);
+      if(on) cur = c;
+    });
+    if(cur && cur.scrollIntoView){ try{ cur.scrollIntoView({ block:"nearest" }); }catch(e){} }
+  }
+  /* 王が取られた最終局面など、続けられない局面からは開始できない */
+  var kingOk = st.board.indexOf("sOU")>=0 && st.board.indexOf("gOU")>=0;
+  var btn = $("startFromHereBtn");
+  btn.disabled = !kingOk;
+  btn.textContent = kingOk ? "ここから開始！（" + viewer.idx + "手目の局面で対局を募集）" : "この局面からは開始できません（王／玉が取られた局面）";
+}
+$("vFirst").addEventListener("click", function(){ if(viewer){ viewer.idx=0; renderViewer(); } });
+$("vPrev").addEventListener("click", function(){ if(viewer && viewer.idx>0){ viewer.idx--; renderViewer(); } });
+$("vNext").addEventListener("click", function(){ if(viewer && viewer.idx<viewer.states.length-1){ viewer.idx++; renderViewer(); soundMove(); } });
+$("vLast").addEventListener("click", function(){ if(viewer){ viewer.idx=viewer.states.length-1; renderViewer(); } });
+$("kifuBackBtn").addEventListener("click", function(){ viewer=null; showScreen("lobby"); });
+$("startFromHereBtn").addEventListener("click", function(){
+  if(!viewer) return;
+  var emptyId = BOARD_IDS.filter(function(id){ var d = boardsData[id]; return !d || d.status==="empty"; })[0];
+  if(!emptyId){ alert("空いている対局盤がありません。終わった盤が片付けられるまで待ってください"); return; }
+  var k = viewer.kifu, idx = viewer.idx;
+  var st = viewer.states[idx];
+  var payload = {
+    state: { board: st.board.slice(), hands: JSON.parse(JSON.stringify(st.hands)), turn: st.turn },
+    moves: (k.moves||[]).slice(0, idx),
+    startState: viewer.startState,
+    startFrom: { atMove: idx, fromLabel: "▲" + k.senteName + " vs △" + k.goteName + "（" + fmtDate(k.date) + "）" }
+  };
+  showConfirm("この局面から開始しますか？", idx + "手目の局面を対局盤" + (BOARD_IDS.indexOf(emptyId)+1) + "にセットして、相手の参加を待ちます。あなたは次に指す側（" + (st.turn==="s" ? "▲先手" : "△後手") + "）の席に座ります。", function(){
+    viewer = null;
+    sitBoard(emptyId, payload);
+  });
+});
+
+/* ================= 起動 ================= */
+initFirebase();
+</script>
+</body>
+</html>
