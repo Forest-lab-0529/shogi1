@@ -16,7 +16,9 @@
     --board-border: #5a3818;
     --cell-line: #4a2e12;
     --last-move: rgba(255, 224, 102, 0.58);
-    --select-bg: rgba(255, 255, 255, 0.72);
+    /* 駒選択時のマス背景：木肌に馴染む琥珀・金茶系の半透明ハイライト＋内側枠 */
+    --select-bg: rgba(217, 130, 24, 0.34);
+    --select-ring: rgba(168, 88, 12, 0.78);
     --danger: #d32f2f;
     --warn-bg: #fff3cd;
     --warn-border: #f0ad4e;
@@ -26,7 +28,7 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
     margin: 0;
-    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+    font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, serif;
     background: var(--bg);
     color: var(--text);
     display: flex;
@@ -36,13 +38,16 @@
     user-select: none;
     -webkit-user-select: none;
   }
+  button, input, .stats-pill, .conn-dot, .badge, .kifu-meta, .kifu-sub, .self-msg, .opp-msg, .last-move-info, .viewer-pos-text, .kifu-table-head, .kifu-scroll, .modal-body, .modal-title, .banner-purple, .banner-disconnect, .check-banner, .board-label, .players-row, .board-sub, .section-title, .hand-label {
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+  }
   .app-container {
     width: 100%;
     max-width: 560px;
     padding: 0 10px 32px;
   }
 
-  /* 5.1 共通ヘッダー */
+  /* 共通ヘッダー */
   header.top-header {
     position: sticky;
     top: 0;
@@ -69,6 +74,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
   }
   .mode-tag {
     font-size: 0.68rem;
@@ -122,7 +128,7 @@
   .view { display: none; padding-top: 12px; }
   .view.active { display: block; }
 
-  /* 5.2 ロビー */
+  /* ロビー */
   .section-title {
     font-size: 0.95rem;
     font-weight: 800;
@@ -180,6 +186,7 @@
     margin-top: 8px;
     display: flex;
     justify-content: flex-end;
+    gap: 8px;
   }
   .btn {
     border: none;
@@ -188,12 +195,13 @@
     font-size: 0.85rem;
     font-weight: 700;
     cursor: pointer;
-    transition: opacity 0.15s;
+    transition: transform 0.1s ease, opacity 0.15s;
   }
-  .btn:active { opacity: 0.8; }
+  .btn:active { opacity: 0.85; transform: scale(0.98); }
   .btn:disabled { opacity: 0.45; cursor: not-allowed; }
   .btn-primary { background: var(--accent); color: #fff; }
   .btn-join { background: #1976d2; color: #fff; }
+  .btn-cpu { background: #5e35b1; color: #fff; }
   .btn-resume { background: #2e7d32; color: #fff; }
   .btn-secondary { background: #e0d8c8; color: #333; }
   .btn-danger { background: var(--danger); color: #fff; }
@@ -224,7 +232,7 @@
     font-size: 0.83rem;
   }
 
-  /* 5.3 対局画面 */
+  /* 対局画面 */
   .game-top-bar {
     display: flex;
     align-items: center;
@@ -266,7 +274,7 @@
     border: 1px solid #bfa67a;
     border-radius: 8px;
     padding: 5px 8px;
-    min-height: 44px;
+    min-height: 46px;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -282,39 +290,65 @@
   .hand-pieces {
     display: flex;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
     flex-wrap: wrap;
   }
+
+  /* 持ち駒デザイン（本将棋駒風の五角形＋木目グラデーション＋立体縁） */
   .hand-piece {
     position: relative;
-    width: 32px;
-    height: 36px;
-    background: #f9dfa8;
-    border: 1px solid #8b5a2b;
-    border-radius: 4px 4px 2px 2px;
+    width: 34px;
+    height: 39px;
+    cursor: pointer;
+    touch-action: none;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-weight: 800;
-    font-size: 0.95rem;
-    cursor: pointer;
-    box-shadow: 0 1px 2px rgba(0,0,0,0.18);
-    touch-action: none;
+    transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), filter 0.16s ease;
+    filter: drop-shadow(0 2px 2px rgba(42, 22, 6, 0.35));
+  }
+  .hand-piece::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(155deg, #fff1cf 0%, #f4cf86 48%, #dca44e 100%);
+    clip-path: polygon(50% 3%, 88% 19%, 96% 97%, 4% 97%, 12% 19%);
+    z-index: 0;
+  }
+  .hand-piece::after {
+    content: "";
+    position: absolute;
+    inset: 1.5px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0) 40%, rgba(120,68,18,0.16) 100%);
+    clip-path: polygon(50% 4%, 87% 20%, 95% 96%, 5% 96%, 13% 20%);
+    z-index: 1;
+    pointer-events: none;
+  }
+  .hand-piece > span.hp-char {
+    position: relative;
+    z-index: 2;
+    font-weight: 900;
+    font-size: 0.96rem;
+    color: #1c1208;
+    padding-top: 3px;
+    text-shadow: 0 1px 0 rgba(255,255,255,0.55);
   }
   .hand-piece.opp {
     transform: rotate(180deg);
     cursor: default;
   }
   .hand-piece.selected {
-    transform: scale(1.14);
-    box-shadow: 0 4px 10px rgba(0,0,0,0.35);
-    background: #fff3c4;
+    transform: translateY(-4px) scale(1.16);
+    filter: drop-shadow(0 6px 8px rgba(139, 69, 19, 0.55));
     z-index: 5;
+  }
+  .hand-piece.selected::before {
+    background: linear-gradient(155deg, #fff8de 0%, #ffd97d 50%, #e5a93c 100%);
   }
   .hand-count {
     position: absolute;
     right: -4px;
-    bottom: -4px;
+    bottom: -3px;
     background: #3d2612;
     color: #fff;
     font-size: 0.65rem;
@@ -326,23 +360,26 @@
     justify-content: center;
     padding: 0 3px;
     font-weight: 700;
+    z-index: 3;
+    font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.3);
   }
   .hand-piece.opp .hand-count {
     transform: rotate(180deg);
     right: auto;
     left: -4px;
     bottom: auto;
-    top: -4px;
+    top: -3px;
   }
 
   /* 盤面グリッド（対局盤 #board と 棋譜ビューア盤 #board2 両方に適用） */
   .shogi-board-wrap {
     width: min(94vw, 470px);
     margin: 4px auto;
-    background: var(--board-border);
-    padding: 4px;
-    border-radius: 4px;
-    box-shadow: 0 3px 10px rgba(0,0,0,0.22);
+    background: linear-gradient(145deg, #6b421c 0%, #4d2e11 100%);
+    padding: 5px;
+    border-radius: 6px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.25);
   }
   #board, #board2 {
     display: grid;
@@ -350,8 +387,10 @@
     grid-template-rows: repeat(9, 1fr);
     width: 100%;
     aspect-ratio: 1 / 1;
-    background: var(--board-bg);
-    border: 1px solid var(--cell-line);
+    background:
+      radial-gradient(ellipse at 30% 25%, rgba(255,244,214,0.28) 0%, transparent 65%),
+      linear-gradient(180deg, #ecc57b 0%, #dfa953 100%);
+    border: 1.5px solid var(--cell-line);
     touch-action: none;
   }
   .cell {
@@ -363,50 +402,164 @@
     justify-content: center;
     cursor: pointer;
     overflow: hidden;
+    transition: background-color 0.14s ease;
   }
   .cell:nth-child(9n) { border-right: none; }
   .cell:nth-child(n+73) { border-bottom: none; }
-  .cell.last-move { background: var(--last-move); }
-  .cell.selected-cell { background: var(--select-bg); }
+  .cell.last-move {
+    background: var(--last-move);
+    box-shadow: inset 0 0 0 1.5px rgba(212, 148, 12, 0.55);
+  }
+  /* 駒選択時のマス配色：木肌に馴染む琥珀色の光沢ハイライト */
+  .cell.selected-cell {
+    background: var(--select-bg);
+    box-shadow: inset 0 0 0 2px var(--select-ring);
+  }
 
+  /* 駒の造形：外枠の厚み＋木目グラデーション＋彫り文字風 */
   .piece {
+    position: relative;
     width: 84%;
-    height: 88%;
-    background: linear-gradient(180deg, #fce7b8 0%, #f1c97a 100%);
-    clip-path: polygon(50% 4%, 88% 20%, 96% 96%, 4% 96%, 12% 20%);
+    height: 90%;
     display: flex;
     align-items: center;
     justify-content: center;
+    pointer-events: none;
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), filter 0.18s ease;
+    filter: drop-shadow(0 2px 2px rgba(46, 24, 6, 0.42));
+    will-change: transform;
+  }
+  /* 駒の厚み・外縁 */
+  .piece::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(160deg, #b87a2e 0%, #7d4c14 100%);
+    clip-path: polygon(50% 2%, 89% 19%, 97% 97%, 3% 97%, 11% 19%);
+    z-index: 0;
+  }
+  /* 駒の表面（柘植・黄楊風の木肌） */
+  .piece::after {
+    content: "";
+    position: absolute;
+    inset: 1.4px 1.4px 2.4px 1.4px;
+    background:
+      repeating-linear-gradient(
+        86deg,
+        rgba(175, 118, 42, 0.06) 0px,
+        rgba(175, 118, 42, 0.06) 2px,
+        transparent 2px,
+        transparent 5px
+      ),
+      linear-gradient(165deg, #fff3d4 0%, #f6d592 52%, #e3b25c 100%);
+    clip-path: polygon(50% 3%, 88% 19%, 96% 96%, 4% 96%, 12% 19%);
+    z-index: 1;
+  }
+  .piece-text {
+    position: relative;
+    z-index: 2;
     font-weight: 900;
     font-size: clamp(15px, 4.4vw, 22px);
-    color: #1b1b1b;
+    color: #1c1208;
     line-height: 1;
-    pointer-events: none;
-    transition: transform 0.08s ease;
     text-align: center;
+    padding-top: 3px;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
   }
   /* 相手駒は180度回転（見る側基準） */
   .piece.opp {
     transform: rotate(180deg);
+    filter: drop-shadow(0 -2px 2px rgba(46, 24, 6, 0.42));
   }
-  /* 成り駒は赤字 */
-  .piece.promoted {
+  /* 成り駒は朱色 */
+  .piece.promoted .piece-text {
     color: #c62828;
+    text-shadow: 0 1px 0 rgba(255, 240, 240, 0.6);
   }
   /* 2文字の駒（成香・成桂・成銀）は小さく中央にそろえる */
-  .piece.two-char {
-    font-size: clamp(8.5px, 2.4vw, 12px);
+  .piece.two-char .piece-text {
+    font-size: clamp(8.5px, 2.35vw, 11.8px);
     letter-spacing: -0.06em;
-    padding-top: 2px;
+    padding-top: 4px;
   }
-  /* 選択中の駒は拡大＋影で浮き上がらせる */
+
+  /* 選択中の駒：浮き上がり＋ゆるやかな呼吸パルスアニメーション */
+  @keyframes pieceFloat {
+    0%, 100% { transform: translateY(-3px) scale(1.15); }
+    50% { transform: translateY(-5px) scale(1.18); }
+  }
+  @keyframes pieceFloatOpp {
+    0%, 100% { transform: rotate(180deg) translateY(3px) scale(1.15); }
+    50% { transform: rotate(180deg) translateY(5px) scale(1.18); }
+  }
   .cell.selected-cell .piece {
-    transform: scale(1.16) translateY(-2px);
-    filter: drop-shadow(0 4px 5px rgba(0,0,0,0.45));
+    animation: pieceFloat 1.2s ease-in-out infinite;
+    filter: drop-shadow(0 6px 7px rgba(62, 30, 4, 0.55));
     z-index: 4;
   }
+  .cell.selected-cell .piece::after {
+    background:
+      repeating-linear-gradient(
+        86deg,
+        rgba(175, 118, 42, 0.06) 0px,
+        rgba(175, 118, 42, 0.06) 2px,
+        transparent 2px,
+        transparent 5px
+      ),
+      linear-gradient(165deg, #fff9e6 0%, #ffe094 52%, #ebb95c 100%);
+  }
   .cell.selected-cell .piece.opp {
-    transform: rotate(180deg) scale(1.16);
+    animation: pieceFloatOpp 1.2s ease-in-out infinite;
+  }
+
+  /* 着手アニメーション（駒を盤面にパチッと打ち下ろす・移動させる演出） */
+  @keyframes pieceDropSlam {
+    0% {
+      transform: translateY(-14px) scale(1.28);
+      filter: drop-shadow(0 12px 10px rgba(46, 24, 6, 0.55));
+    }
+    65% {
+      transform: translateY(1px) scale(0.97);
+      filter: drop-shadow(0 1px 1px rgba(46, 24, 6, 0.45));
+    }
+    100% {
+      transform: translateY(0) scale(1);
+      filter: drop-shadow(0 2px 2px rgba(46, 24, 6, 0.42));
+    }
+  }
+  @keyframes pieceDropSlamOpp {
+    0% {
+      transform: rotate(180deg) translateY(14px) scale(1.28);
+      filter: drop-shadow(0 -12px 10px rgba(46, 24, 6, 0.55));
+    }
+    65% {
+      transform: rotate(180deg) translateY(-1px) scale(0.97);
+      filter: drop-shadow(0 -1px 1px rgba(46, 24, 6, 0.45));
+    }
+    100% {
+      transform: rotate(180deg) translateY(0) scale(1);
+      filter: drop-shadow(0 -2px 2px rgba(46, 24, 6, 0.42));
+    }
+  }
+  .piece.just-placed {
+    animation: pieceDropSlam 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    z-index: 5;
+  }
+  .piece.opp.just-placed {
+    animation: pieceDropSlamOpp 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    z-index: 5;
+  }
+
+  /* 成り決定時の輝きフラッシュ */
+  @keyframes promoteFlash {
+    0% { filter: brightness(1.6) drop-shadow(0 0 10px rgba(255, 82, 82, 0.9)); }
+    100% { filter: brightness(1) drop-shadow(0 2px 2px rgba(46, 24, 6, 0.42)); }
+  }
+  .piece.just-promoted {
+    animation: pieceDropSlam 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards, promoteFlash 0.55s ease-out;
+  }
+  .piece.opp.just-promoted {
+    animation: pieceDropSlamOpp 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards, promoteFlash 0.55s ease-out;
   }
 
   /* 王手中の王（玉）点滅 */
@@ -418,24 +571,32 @@
     animation: kingBlink 0.9s infinite;
   }
 
-  /* 移動可能マスマーカー：緑の丸 / 取れるマス：赤い輪 */
+  /* 移動可能マスマーカー：緑の丸 / 取れるマス：赤い輪（脈動アニメーション付き） */
+  @keyframes markerPulse {
+    0%, 100% { transform: scale(1); opacity: 0.85; }
+    50% { transform: scale(1.16); opacity: 1; }
+  }
   .move-dot {
     position: absolute;
     width: 30%;
     height: 30%;
     border-radius: 50%;
-    background: rgba(46, 125, 50, 0.72);
+    background: radial-gradient(circle, #43a047 0%, #1b5e20 100%);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.3);
     pointer-events: none;
     z-index: 6;
+    animation: markerPulse 1.3s ease-in-out infinite;
   }
   .capture-ring {
     position: absolute;
     width: 82%;
     height: 82%;
     border-radius: 50%;
-    border: 3px solid rgba(211, 47, 47, 0.85);
+    border: 3px solid rgba(211, 47, 47, 0.88);
+    box-shadow: 0 0 6px rgba(211, 47, 47, 0.45);
     pointer-events: none;
     z-index: 6;
+    animation: markerPulse 1.1s ease-in-out infinite;
   }
 
   /* 王手バナー（盤の下・赤地に白字点滅） */
@@ -486,30 +647,48 @@
     display: flex;
     justify-content: center;
     gap: 10px;
+    flex-wrap: wrap;
   }
 
   /* ドラッグ用ゴースト駒 */
   #dragGhost {
     position: fixed;
-    width: 44px;
-    height: 48px;
-    background: linear-gradient(180deg, #fff1c9 0%, #f1c97a 100%);
-    clip-path: polygon(50% 4%, 88% 20%, 96% 96%, 4% 96%, 12% 20%);
+    width: 46px;
+    height: 50px;
     display: none;
     align-items: center;
     justify-content: center;
-    font-weight: 900;
-    font-size: 20px;
-    color: #1b1b1b;
     pointer-events: none;
     z-index: 9999;
-    transform: translate(-50%, -65%) scale(1.15);
-    filter: drop-shadow(0 6px 8px rgba(0,0,0,0.45));
+    transform: translate(-50%, -68%) scale(1.18);
+    filter: drop-shadow(0 8px 10px rgba(46, 24, 6, 0.55));
   }
-  #dragGhost.promoted { color: #c62828; }
-  #dragGhost.two-char { font-size: 11px; }
+  #dragGhost::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(160deg, #b87a2e 0%, #7d4c14 100%);
+    clip-path: polygon(50% 2%, 89% 19%, 97% 97%, 3% 97%, 11% 19%);
+  }
+  #dragGhost::after {
+    content: "";
+    position: absolute;
+    inset: 1.5px 1.5px 2.5px 1.5px;
+    background: linear-gradient(165deg, #fff7df 0%, #f7d694 55%, #e3b25c 100%);
+    clip-path: polygon(50% 3%, 88% 19%, 96% 96%, 4% 96%, 12% 19%);
+  }
+  #dragGhost span {
+    position: relative;
+    z-index: 2;
+    font-weight: 900;
+    font-size: 20px;
+    color: #1c1208;
+    padding-top: 3px;
+  }
+  #dragGhost.promoted span { color: #c62828; }
+  #dragGhost.two-char span { font-size: 11px; }
 
-  /* 5.4 棋譜モード（左に盤面、右に棋譜リスト） */
+  /* 棋譜モード（左に盤面、右に棋譜リスト） */
   .viewer-layout {
     display: flex;
     gap: 8px;
@@ -531,14 +710,16 @@
     padding: 3px 6px;
   }
   .viewer-left .hand-piece {
-    width: 24px;
-    height: 28px;
+    width: 25px;
+    height: 29px;
+  }
+  .viewer-left .hand-piece > span.hp-char {
     font-size: 0.76rem;
   }
-  .viewer-left .piece {
+  .viewer-left .piece-text {
     font-size: clamp(11px, 3.2vw, 17px);
   }
-  .viewer-left .piece.two-char {
+  .viewer-left .piece.two-char .piece-text {
     font-size: clamp(6.5px, 1.8vw, 9.5px);
   }
   .viewer-right {
@@ -697,7 +878,7 @@
 </header>
 
 <div class="app-container">
-  <!-- 5.2 ロビー -->
+  <!-- ロビー -->
   <section id="viewLobby" class="view active">
     <div class="section-title"><span>対局盤（5卓）</span></div>
     <div id="lobbyBoards"></div>
@@ -711,7 +892,7 @@
     </div>
   </section>
 
-  <!-- 5.3 対局画面 -->
+  <!-- 対局画面 -->
   <section id="viewGame" class="view">
     <div class="game-top-bar">
       <button class="btn btn-secondary btn-sm" id="btnBackLobby">← ロビー</button>
@@ -743,7 +924,7 @@
     <div class="game-bottom-actions" id="gameBottomActions"></div>
   </section>
 
-  <!-- 5.4 棋譜モード -->
+  <!-- 棋譜モード -->
   <section id="viewViewer" class="view">
     <div class="game-top-bar">
       <button class="btn btn-secondary btn-sm" id="btnViewerBack">← ロビー</button>
@@ -791,7 +972,7 @@
   </section>
 </div>
 
-<div id="dragGhost"></div>
+<div id="dragGhost"><span></span></div>
 
 <!-- 名前入力モーダル -->
 <div class="modal-backdrop" id="modalName">
@@ -847,7 +1028,7 @@
 <script>
 
 // ============================================================================
-// §6 将棋エンジン（純粋関数群）
+// 将棋エンジン（純粋関数群）
 // ============================================================================
 const ShogiEngine = (() => {
   const PROMOTE_MAP = { FU: 'TO', KY: 'NY', KE: 'NK', GI: 'NG', KA: 'UM', HI: 'RY' };
@@ -913,7 +1094,6 @@ const ShogiEngine = (() => {
     };
   }
 
-  // 先手基準の移動定義
   const MOVES_DEF = {
     FU: { step: [[0, -1]], slide: [] },
     KY: { step: [], slide: [[0, -1]] },
@@ -998,7 +1178,6 @@ const ShogiEngine = (() => {
       if ((side === 's' && y <= 1) || (side === 'g' && y >= 7)) return false;
     }
     if (type === 'FU') {
-      // 二歩チェック
       const pawnCode = side + 'FU';
       for (let row = 0; row < 9; row++) {
         if (board[row * 9 + x] === pawnCode) return false;
@@ -1007,13 +1186,11 @@ const ShogiEngine = (() => {
     return true;
   }
 
-  // 全合法手（同一from->toでも成り/不成が両方選べる場合は2つの候補を返す）
   function generateLegalMoves(state, side = state.turn) {
     const moves = [];
     const board = state.board;
     const hand = (state.hands && state.hands[side]) || {};
 
-    // 盤上の駒の移動
     for (let i = 0; i < 81; i++) {
       const code = board[i];
       if (!code || code[0] !== side) continue;
@@ -1035,7 +1212,6 @@ const ShogiEngine = (() => {
       }
     }
 
-    // 持ち駒の打ち手
     for (const type of HAND_ORDER) {
       if ((hand[type] || 0) <= 0) continue;
       for (let to = 0; to < 81; to++) {
@@ -1051,7 +1227,7 @@ const ShogiEngine = (() => {
     const mark = side === 's' ? '▲' : '△';
     const x = move.to % 9;
     const y = Math.floor(move.to / 9);
-    const fileStr = String(9 - x); // x=0 -> 9筋, x=8 -> 1筋
+    const fileStr = String(9 - x);
     const rankStr = KANJI_NUM[y + 1];
     const pName = pieceLabel(move.piece, side);
     let suffix = '';
@@ -1179,9 +1355,9 @@ const SoundFX = (() => {
       const osc = c.createOscillator();
       const gain = c.createGain();
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(280, c.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(95, c.currentTime + 0.065);
-      gain.gain.setValueAtTime(0.28, c.currentTime);
+      osc.frequency.setValueAtTime(300, c.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(92, c.currentTime + 0.065);
+      gain.gain.setValueAtTime(0.3, c.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.07);
       osc.connect(gain);
       gain.connect(c.destination);
@@ -1212,13 +1388,15 @@ const SoundFX = (() => {
 })();
 
 // ============================================================================
-// アプリケーション本体（データ層 `Backend` は環境ごとに注入）
+// アプリケーション本体（楽観的UI更新・CPU着席ボタン・駒アニメーション統合版）
 // ============================================================================
 function startShogiApp(Backend) {
   const BOARD_IDS = ['board1', 'board2', 'board3', 'board4', 'board5'];
   const BOARD_NAMES = {
     board1: '第1盤', board2: '第2盤', board3: '第3盤', board4: '第4盤', board5: '第5盤'
   };
+  const CPU_UID = 'cpu-local';
+  const CPU_NAME = 'CPU';
 
   const state = {
     uid: null,
@@ -1228,6 +1406,8 @@ function startShogiApp(Backend) {
     kifuList: [],
     currentBoardId: null,
     optimisticSeatUntil: {}, // { [boardId]: timestamp }
+    optimisticMove: null,    // { bid, moveCount, board, hands, turn, moves, appliedAt } タイムラグ解消用
+    lastAnimatedMoveKey: '', // 着手アニメーション多重発火防止
     selection: null,         // { type: 'board', idx } | { type: 'hand', piece }
     legalMovesCache: [],
     viewerKifu: null,
@@ -1237,7 +1417,6 @@ function startShogiApp(Backend) {
     shownResultKey: null
   };
 
-  // --- DOM 参照 ---
   const $ = (id) => document.getElementById(id);
 
   function showView(viewId) {
@@ -1305,7 +1484,6 @@ function startShogiApp(Backend) {
     $('headerStatsPill').textContent = `${w}勝 ${l}敗 ／ 勝率${rate}%（${g}対局）`;
   }
 
-  // --- 初期5盤の保証 ---
   async function ensureBoardsExist() {
     for (const bid of BOARD_IDS) {
       const snap = await Backend.db.collection('shogi_boards').doc(bid).get();
@@ -1341,7 +1519,7 @@ function startShogiApp(Backend) {
     };
   }
 
-  // --- §7.3 終局後処理（finisherUid の本人のみ一度だけ実行） ---
+  // --- 終局後処理（finisherUid の本人のみ一度だけ実行） ---
   async function runPostFinishIfNeeded(boardId, b) {
     if (!b || b.status !== 'finished') return;
     if (b.statsDone) return;
@@ -1379,7 +1557,6 @@ function startShogiApp(Backend) {
       }, { merge: true });
     }
 
-    // 棋譜アーカイブ追加 & 100件トリミング
     await Backend.db.collection('shogi_kifu').add({
       senteName: (b.sente && b.sente.name) || '先手',
       goteName: (b.gote && b.gote.name) || '後手',
@@ -1412,13 +1589,12 @@ function startShogiApp(Backend) {
     await batch.commit();
   }
 
-  // --- §7.4 終了した盤の自動片付け ---
+  // --- 終了した盤の自動片付け ---
   function scheduleBoardCleanup(boardId) {
     if (state.cleanupTimers[boardId]) return;
     let attempts = 0;
     const tryClean = async () => {
       attempts++;
-      // 対局画面でその盤を見ている間は消さない
       if ($('viewGame').classList.contains('active') && state.currentBoardId === boardId) {
         delete state.cleanupTimers[boardId];
         return;
@@ -1511,13 +1687,11 @@ function startShogiApp(Backend) {
       `;
       wrap.appendChild(card);
 
-      // ロビー表示中に対象の終了盤があれば片付けを試みる
       if (b.status === 'finished' && isMine && $('viewLobby').classList.contains('active')) {
         scheduleBoardCleanup(bid);
       }
     }
 
-    // 棋譜一覧
     const kifuWrap = $('lobbyKifuList');
     if (!state.kifuList.length) {
       kifuWrap.innerHTML = '<div class="empty-note">棋譜はまだありません</div>';
@@ -1545,7 +1719,7 @@ function startShogiApp(Backend) {
     }
   }
 
-  // --- §7.2 着席・参加 ---
+  // --- 着席・参加・CPU召喚 ---
   async function sitOnEmptyBoard(bid) {
     if (!state.userName) {
       openNameModal(false);
@@ -1553,10 +1727,10 @@ function startShogiApp(Backend) {
     }
     const init = ShogiEngine.createInitialState();
     const now = Date.now();
-    // 楽観的遷移 + 5秒ガード
     state.optimisticSeatUntil[bid] = now + 5000;
     state.currentBoardId = bid;
     state.selection = null;
+    state.optimisticMove = null;
     state.shownResultKey = null;
     state.boards[bid] = Object.assign(makeEmptyBoardDoc(), {
       status: 'waiting',
@@ -1598,11 +1772,67 @@ function startShogiApp(Backend) {
           finishedAt: 0
         });
       });
-      if (Backend.onLocalWaiting) Backend.onLocalWaiting(bid);
     } catch (err) {
       delete state.optimisticSeatUntil[bid];
       alert(err.message || '着席に失敗しました');
       backToLobbyDirectly();
+    }
+  }
+
+  // 人が来ない場合に備えて空き席にCPUを座らせる
+  async function seatCpuOpponent(bid) {
+    const b = state.boards[bid];
+    if (!b || b.status !== 'waiting') return;
+    const isMine = (b.sente && b.sente.uid === state.uid) || (b.gote && b.gote.uid === state.uid);
+    if (!isMine) return;
+
+    const openSeat = !b.sente ? 'sente' : (!b.gote ? 'gote' : null);
+    if (!openSeat) return;
+
+    // 楽観的更新で即座に対局開始
+    const now = Date.now();
+    state.boards[bid] = Object.assign({}, b, {
+      status: 'playing',
+      [openSeat]: { uid: CPU_UID, name: CPU_NAME },
+      senteLeft: false,
+      goteLeft: false,
+      senteSeen: now,
+      goteSeen: now
+    });
+    renderGame();
+
+    try {
+      const uRef = Backend.db.collection('shogi_users').doc(CPU_UID);
+      const uSnap = await uRef.get();
+      if (!uSnap.exists) {
+        await uRef.set({
+          name: CPU_NAME,
+          games: 0,
+          wins: 0,
+          losses: 0,
+          createdAt: Date.now()
+        });
+      }
+
+      const ref = Backend.db.collection('shogi_boards').doc(bid);
+      await Backend.db.runTransaction(async (tx) => {
+        const snap = await tx.get(ref);
+        if (!snap.exists) return;
+        const cur = snap.data();
+        if (cur.status !== 'waiting') return;
+        const seatField = !cur.sente ? 'sente' : (!cur.gote ? 'gote' : null);
+        if (!seatField) return;
+        tx.update(ref, {
+          status: 'playing',
+          [seatField]: { uid: CPU_UID, name: CPU_NAME },
+          senteLeft: false,
+          goteLeft: false,
+          senteSeen: Date.now(),
+          goteSeen: Date.now()
+        });
+      });
+    } catch (err) {
+      console.warn('CPU着席エラー:', err);
     }
   }
 
@@ -1615,6 +1845,7 @@ function startShogiApp(Backend) {
     state.optimisticSeatUntil[bid] = now + 5000;
     state.currentBoardId = bid;
     state.selection = null;
+    state.optimisticMove = null;
     state.shownResultKey = null;
     showView('viewGame');
     renderGame();
@@ -1663,27 +1894,56 @@ function startShogiApp(Backend) {
     const prevBid = state.currentBoardId;
     state.currentBoardId = null;
     state.selection = null;
+    state.optimisticMove = null;
     showView('viewLobby');
     renderLobby();
     if (prevBid) scheduleBoardCleanup(prevBid);
   }
 
-  // --- §5.3 対局画面レンダリング ---
+  // --- 対局画面レンダリング（楽観的UI反映対応） ---
+  function getEffectiveBoard(bid) {
+    const raw = state.boards[bid];
+    if (!raw) return null;
+    const opt = state.optimisticMove;
+    if (opt && opt.bid === bid) {
+      if ((raw.moves || []).length >= opt.moveCount || Date.now() - opt.appliedAt > 5000) {
+        state.optimisticMove = null;
+        return raw;
+      }
+      return Object.assign({}, raw, {
+        board: opt.board,
+        hands: opt.hands,
+        turn: opt.turn,
+        moves: opt.moves,
+        status: opt.status || raw.status,
+        winner: opt.winner !== undefined ? opt.winner : raw.winner,
+        winnerName: opt.winnerName !== undefined ? opt.winnerName : raw.winnerName,
+        winReason: opt.winReason !== undefined ? opt.winReason : raw.winReason,
+        finishedAt: opt.finishedAt || raw.finishedAt
+      });
+    }
+    return raw;
+  }
+
   function getMySide(b) {
     if (!b) return 's';
     if (b.gote && b.gote.uid === state.uid) return 'g';
     return 's';
   }
 
+  function isCpuMatch(b) {
+    if (!b) return false;
+    return (b.sente && b.sente.uid === CPU_UID) || (b.gote && b.gote.uid === CPU_UID);
+  }
+
   function renderGame() {
     const bid = state.currentBoardId;
     if (!bid) return;
-    const b = state.boards[bid];
+    const b = getEffectiveBoard(bid);
     if (!b) return;
 
     $('gameBoardTitle').textContent = BOARD_NAMES[bid] || bid;
 
-    // 途中開始バナー
     if (b.startFrom) {
       $('gameStartFromBanner').style.display = 'block';
       $('gameStartFromBanner').textContent =
@@ -1704,11 +1964,9 @@ function startShogiApp(Backend) {
     $('myHandLabel').textContent = `${myMark}：${mySeat ? mySeat.name : '（空き）'}`;
     $('oppHandLabel').textContent = `${oppMark}：${oppSeat ? oppSeat.name : '（空き）'}`;
 
-    // 王手判定
     const myInCheck = b.status === 'playing' && ShogiEngine.isKingInCheck(b.board, mySide);
     const oppInCheck = b.status === 'playing' && ShogiEngine.isKingInCheck(b.board, oppSide);
 
-    // 相手向けメッセージ欄（盤の上・控えめ）
     if (b.status === 'playing' && b.turn === oppSide) {
       const oppName = oppSeat ? oppSeat.name : '相手';
       $('gameOppMsg').textContent = oppInCheck
@@ -1720,14 +1978,12 @@ function startShogiApp(Backend) {
       $('gameOppMsg').textContent = '';
     }
 
-    // 自分向け王手バナー（盤の下・赤点滅）
     $('gameCheckBanner').style.display = myInCheck ? 'block' : 'none';
 
-    // 自分向けメッセージ欄
     const selfMsgEl = $('gameSelfMsg');
     selfMsgEl.className = 'self-msg';
     if (b.status === 'waiting') {
-      selfMsgEl.textContent = '対戦相手を待っています…';
+      selfMsgEl.textContent = '対戦相手を待っています…（来ない場合は下のボタンでCPUと対戦できます）';
     } else if (b.status === 'playing') {
       if (b.turn === mySide) {
         selfMsgEl.classList.add('my-turn');
@@ -1741,22 +1997,26 @@ function startShogiApp(Backend) {
       selfMsgEl.textContent = `${isWin ? 'あなたの勝ち！' : 'あなたの負け'}（勝者：${b.winnerName || ''} ／ ${formatReason(b.winReason)}）`;
     }
 
-    // 最終手表示
     const moves = b.moves || [];
     const lastM = moves.length ? moves[moves.length - 1] : null;
     $('gameLastMoveInfo').textContent = lastM
       ? `${moves.length}手目 ／ 最終手：${lastM.text}`
       : '0手目';
 
-    // 下部ボタン
     const actEl = $('gameBottomActions');
     actEl.innerHTML = '';
     if (b.status === 'waiting') {
-      const btn = document.createElement('button');
-      btn.className = 'btn btn-secondary';
-      btn.textContent = '席を外す';
-      btn.onclick = () => leaveWaitingBoard(bid);
-      actEl.appendChild(btn);
+      const cpuBtn = document.createElement('button');
+      cpuBtn.className = 'btn btn-cpu';
+      cpuBtn.textContent = '🤖 CPUを座らせて対戦';
+      cpuBtn.onclick = () => seatCpuOpponent(bid);
+      actEl.appendChild(cpuBtn);
+
+      const leaveBtn = document.createElement('button');
+      leaveBtn.className = 'btn btn-secondary';
+      leaveBtn.textContent = '席を外す';
+      leaveBtn.onclick = () => leaveWaitingBoard(bid);
+      actEl.appendChild(leaveBtn);
     } else if (b.status === 'playing') {
       const btn = document.createElement('button');
       btn.className = 'btn btn-danger';
@@ -1771,13 +2031,11 @@ function startShogiApp(Backend) {
       actEl.appendChild(btn);
     }
 
-    // 持ち駒描画
     renderHand($('oppHandPieces'), (b.hands && b.hands[oppSide]) || {}, oppSide, true, false);
     const canSelectHand = b.status === 'playing' && b.turn === mySide;
     renderHand($('myHandPieces'), (b.hands && b.hands[mySide]) || {}, mySide, false, canSelectHand);
 
-    // 盤面描画
-    const legalTargets = new Map(); // toIdx -> { isCapture }
+    const legalTargets = new Map();
     if (state.selection && b.status === 'playing' && b.turn === mySide) {
       for (const m of state.legalMovesCache) {
         const match = state.selection.type === 'board'
@@ -1789,17 +2047,22 @@ function startShogiApp(Backend) {
       }
     }
 
+    const moveKey = lastM ? `${bid}_${moves.length}_${lastM.to}` : '';
+    const animateTo = (moveKey && moveKey !== state.lastAnimatedMoveKey) ? lastM.to : -1;
+    if (moveKey) state.lastAnimatedMoveKey = moveKey;
+
     renderBoardGrid($('board'), b.board, {
       flipped,
       viewerSide: mySide,
       lastMoveTo: lastM ? lastM.to : -1,
+      animateTo,
+      animatePromoted: Boolean(lastM && lastM.promote),
       selectedIdx: (state.selection && state.selection.type === 'board') ? state.selection.idx : -1,
       legalTargets,
       checkSide: myInCheck ? mySide : (oppInCheck ? oppSide : null),
       interactive: true
     });
 
-    // 終局時の結果モーダル自動表示（1回のみ）
     if (b.status === 'finished') {
       const rKey = `${bid}_${b.finishedAt}`;
       if (state.shownResultKey !== rKey) {
@@ -1824,7 +2087,11 @@ function startShogiApp(Backend) {
       if (!isOpp && state.selection && state.selection.type === 'hand' && state.selection.piece === type) {
         el.classList.add('selected');
       }
-      el.textContent = ShogiEngine.pieceLabel(type, side);
+      const charSpan = document.createElement('span');
+      charSpan.className = 'hp-char';
+      charSpan.textContent = ShogiEngine.pieceLabel(type, side);
+      el.appendChild(charSpan);
+
       if (cnt > 1) {
         const badge = document.createElement('span');
         badge.className = 'hand-count';
@@ -1859,9 +2126,16 @@ function startShogiApp(Backend) {
         pEl.className = 'piece';
         if (pSide !== opts.viewerSide) pEl.classList.add('opp');
         if (ShogiEngine.isPromoted(pType)) pEl.classList.add('promoted');
+        if (opts.animateTo === idx) {
+          pEl.classList.add(opts.animatePromoted ? 'just-promoted' : 'just-placed');
+        }
         const label = ShogiEngine.pieceLabel(pType, pSide);
         if (label.length >= 2) pEl.classList.add('two-char');
-        pEl.textContent = label;
+
+        const txtEl = document.createElement('span');
+        txtEl.className = 'piece-text';
+        txtEl.textContent = label;
+        pEl.appendChild(txtEl);
         cell.appendChild(pEl);
       }
 
@@ -1876,19 +2150,20 @@ function startShogiApp(Backend) {
     }
   }
 
-  // --- §9 Pointer Events による指し手入力（タップ＆ドラッグ両対応） ---
+  // --- Pointer Events による指し手入力（タップ＆ドラッグ両対応） ---
   function setupPointerControls() {
     const boardEl = $('board');
     const handEl = $('myHandPieces');
     const ghost = $('dragGhost');
+    const ghostSpan = ghost.querySelector('span');
     let dragging = false;
     let dragStartX = 0;
     let dragStartY = 0;
-    let dragSource = null; // { type: 'board', idx, code } | { type: 'hand', piece, side }
+    let dragSource = null;
 
     function canInputNow() {
       if ($('modalPromote').classList.contains('open')) return false;
-      const b = state.boards[state.currentBoardId];
+      const b = getEffectiveBoard(state.currentBoardId);
       if (!b || b.status !== 'playing') return false;
       const mySide = getMySide(b);
       return b.turn === mySide;
@@ -1900,7 +2175,7 @@ function startShogiApp(Backend) {
     }
 
     function showGhost(label, promoted) {
-      ghost.textContent = label;
+      ghostSpan.textContent = label;
       ghost.className = '';
       if (promoted) ghost.classList.add('promoted');
       if (label.length >= 2) ghost.classList.add('two-char');
@@ -1912,7 +2187,7 @@ function startShogiApp(Backend) {
     }
 
     function selectSource(src) {
-      const b = state.boards[state.currentBoardId];
+      const b = getEffectiveBoard(state.currentBoardId);
       const mySide = getMySide(b);
       state.selection = src;
       state.legalMovesCache = ShogiEngine.generateLegalMoves(
@@ -1927,11 +2202,10 @@ function startShogiApp(Backend) {
       const cell = e.target.closest('.cell');
       if (!cell) return;
       const idx = Number(cell.dataset.idx);
-      const b = state.boards[state.currentBoardId];
+      const b = getEffectiveBoard(state.currentBoardId);
       const mySide = getMySide(b);
       const code = b.board[idx];
 
-      // すでに選択中で、合法手の行き先をタップした場合は即座に指す
       if (state.selection) {
         const candidates = getCandidatesTo(idx);
         if (candidates.length > 0) {
@@ -1940,7 +2214,6 @@ function startShogiApp(Backend) {
         }
       }
 
-      // 自分の駒なら選択＆ドラッグ開始候補
       if (code && code[0] === mySide) {
         try { boardEl.setPointerCapture(e.pointerId); } catch (_) {}
         dragStartX = e.clientX;
@@ -1958,7 +2231,7 @@ function startShogiApp(Backend) {
       const hp = e.target.closest('.hand-piece');
       if (!hp || !hp.dataset.handPiece) return;
       const piece = hp.dataset.handPiece;
-      const b = state.boards[state.currentBoardId];
+      const b = getEffectiveBoard(state.currentBoardId);
       const mySide = getMySide(b);
 
       try { handEl.setPointerCapture(e.pointerId); } catch (_) {}
@@ -1998,7 +2271,7 @@ function startShogiApp(Backend) {
 
       const elUnder = document.elementFromPoint(e.clientX, e.clientY);
       const cell = elUnder && elUnder.closest('#board .cell');
-      if (!cell) return; // 対象外で離したらキャンセル（選択は維持）
+      if (!cell) return;
       const toIdx = Number(cell.dataset.idx);
       const candidates = getCandidatesTo(toIdx);
       if (candidates.length > 0) {
@@ -2025,16 +2298,53 @@ function startShogiApp(Backend) {
       chosen = candidates.find((c) => c.promote === wantPromote) || candidates[0];
     }
     state.selection = null;
-    renderGame();
     await submitMove(state.currentBoardId, chosen);
   }
 
-  // --- §7.5 指し手の送信 ---
+  // --- 指し手の送信（楽観的UI即時描画でタイムラグを解消） ---
   async function submitMove(bid, move) {
+    const raw = state.boards[bid];
+    if (!raw || raw.status !== 'playing') return;
+    const mySide = getMySide(raw);
+    if (raw.turn !== mySide) return;
+
+    const nextMoveNum = (raw.moves || []).length + 1;
+    const optimisticApplied = ShogiEngine.applyMove(
+      { board: raw.board, hands: raw.hands, turn: mySide },
+      move,
+      nextMoveNum
+    );
+    const optimisticMoves = (raw.moves || []).concat([optimisticApplied.record]);
+    const oppSide = mySide === 's' ? 'g' : 's';
+    const mySeat = mySide === 's' ? raw.sente : raw.gote;
+
+    const optData = {
+      bid,
+      moveCount: nextMoveNum,
+      board: optimisticApplied.state.board,
+      hands: optimisticApplied.state.hands,
+      turn: oppSide,
+      moves: optimisticMoves,
+      appliedAt: Date.now()
+    };
+    if (optimisticApplied.kingCaptured) {
+      optData.status = 'finished';
+      optData.winner = state.uid;
+      optData.winnerName = mySeat ? mySeat.name : state.userName;
+      optData.winReason = 'king';
+      optData.finishedAt = Date.now();
+    }
+    state.optimisticMove = optData;
+
+    SoundFX.playMove();
+    if (!optimisticApplied.kingCaptured && ShogiEngine.isKingInCheck(optimisticApplied.state.board, oppSide)) {
+      SoundFX.playCheck();
+      if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+    }
+    renderGame();
+
     const ref = Backend.db.collection('shogi_boards').doc(bid);
     let postFinishBoard = null;
-    let playedSound = false;
-    let checkTriggered = false;
 
     try {
       await Backend.db.runTransaction(async (tx) => {
@@ -2042,12 +2352,10 @@ function startShogiApp(Backend) {
         if (!snap.exists) throw new Error('盤が存在しません');
         const cur = snap.data();
         if (cur.status !== 'playing') throw new Error('対局中ではありません');
-        const mySide = getMySide(cur);
         const seat = mySide === 's' ? cur.sente : cur.gote;
         if (!seat || seat.uid !== state.uid) throw new Error('あなたの席ではありません');
         if (cur.turn !== mySide) throw new Error('あなたの手番ではありません');
 
-        // 合法手検証
         const legal = ShogiEngine.generateLegalMoves(
           { board: cur.board, hands: cur.hands, turn: mySide },
           mySide
@@ -2061,14 +2369,13 @@ function startShogiApp(Backend) {
         );
         if (!valid) throw new Error('不正な手です');
 
-        const nextMoveNum = (cur.moves || []).length + 1;
+        const moveNum = (cur.moves || []).length + 1;
         const applied = ShogiEngine.applyMove(
           { board: cur.board, hands: cur.hands, turn: mySide },
           valid,
-          nextMoveNum
+          moveNum
         );
         const nextMoves = (cur.moves || []).concat([applied.record]);
-        const oppSide = mySide === 's' ? 'g' : 's';
 
         const upd = {
           board: applied.state.board,
@@ -2088,26 +2395,18 @@ function startShogiApp(Backend) {
           upd.finisherUid = state.uid;
           upd.finishedAt = now;
           postFinishBoard = Object.assign({}, cur, upd);
-        } else {
-          checkTriggered = ShogiEngine.isKingInCheck(applied.state.board, oppSide);
         }
 
         tx.update(ref, upd);
-        playedSound = true;
       });
 
-      if (playedSound) {
-        SoundFX.playMove();
-        if (checkTriggered) {
-          SoundFX.playCheck();
-          if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
-        }
-      }
       if (postFinishBoard) {
         await runPostFinishIfNeeded(bid, postFinishBoard);
       }
     } catch (err) {
-      console.warn('指し手送信エラー:', err);
+      console.warn('指し手送信エラー（ロールバック）:', err);
+      state.optimisticMove = null;
+      renderGame();
     }
   }
 
@@ -2147,7 +2446,105 @@ function startShogiApp(Backend) {
     }
   }
 
-  // --- §8 ハートビート・切断検知 ---
+  // --- CPU 思考・ハートビートループ ---
+  const cpuThinking = {};
+  function startCpuLoop() {
+    setInterval(() => {
+      for (const bid of BOARD_IDS) {
+        const b = state.boards[bid];
+        if (!b || b.status !== 'playing') continue;
+        const cpuSide = (b.sente && b.sente.uid === CPU_UID)
+          ? 's'
+          : ((b.gote && b.gote.uid === CPU_UID) ? 'g' : null);
+        if (!cpuSide) continue;
+
+        const humanUid = cpuSide === 's' ? (b.gote && b.gote.uid) : (b.sente && b.sente.uid);
+        if (humanUid !== state.uid) continue;
+
+        Backend.db.collection('shogi_boards').doc(bid).update({
+          [cpuSide === 's' ? 'senteSeen' : 'goteSeen']: Date.now(),
+          [cpuSide === 's' ? 'senteLeft' : 'goteLeft']: false
+        }).catch(() => {});
+
+        if (b.turn === cpuSide && !cpuThinking[bid]) {
+          cpuThinking[bid] = true;
+          setTimeout(async () => {
+            try {
+              const ref = Backend.db.collection('shogi_boards').doc(bid);
+              let postFinishBoard = null;
+              await Backend.db.runTransaction(async (tx) => {
+                const snap = await tx.get(ref);
+                if (!snap.exists) return;
+                const cur = snap.data();
+                if (cur.status !== 'playing' || cur.turn !== cpuSide) return;
+
+                const legal = ShogiEngine.generateLegalMoves(
+                  { board: cur.board, hands: cur.hands, turn: cpuSide },
+                  cpuSide
+                );
+                if (!legal.length) return;
+
+                const kingTakes = legal.filter((m) => (cur.board[m.to] || '').endsWith('OU'));
+                const captures = legal.filter((m) => Boolean(cur.board[m.to]));
+                let pool = legal;
+                if (kingTakes.length > 0) {
+                  pool = kingTakes;
+                } else if (captures.length > 0 && Math.random() < 0.35) {
+                  pool = captures;
+                }
+                let chosen = pool[Math.floor(Math.random() * pool.length)];
+
+                const samePair = legal.filter((m) =>
+                  m.drop === chosen.drop && m.from === chosen.from && m.to === chosen.to && m.piece === chosen.piece
+                );
+                if (samePair.length >= 2) {
+                  const wantP = Math.random() < 0.5;
+                  chosen = samePair.find((m) => m.promote === wantP) || chosen;
+                }
+
+                const nextMoveNum = (cur.moves || []).length + 1;
+                const applied = ShogiEngine.applyMove(
+                  { board: cur.board, hands: cur.hands, turn: cpuSide },
+                  chosen,
+                  nextMoveNum
+                );
+                const nextMoves = (cur.moves || []).concat([applied.record]);
+                const oppSide = cpuSide === 's' ? 'g' : 's';
+
+                const upd = {
+                  board: applied.state.board,
+                  hands: applied.state.hands,
+                  turn: oppSide,
+                  moves: nextMoves,
+                  [cpuSide === 's' ? 'senteSeen' : 'goteSeen']: Date.now()
+                };
+
+                if (applied.kingCaptured) {
+                  upd.status = 'finished';
+                  upd.winner = CPU_UID;
+                  upd.winnerName = CPU_NAME;
+                  upd.winReason = 'king';
+                  upd.finisherUid = state.uid;
+                  upd.finishedAt = Date.now();
+                  postFinishBoard = Object.assign({}, cur, upd);
+                }
+                tx.update(ref, upd);
+              });
+              if (postFinishBoard) {
+                await runPostFinishIfNeeded(bid, postFinishBoard);
+              }
+            } catch (e) {
+              console.warn('CPU思考エラー:', e);
+            } finally {
+              cpuThinking[bid] = false;
+            }
+          }, 750);
+        }
+      }
+    }, 600);
+  }
+
+  // --- ハートビート・切断検知 ---
   function startPresenceLoop() {
     setInterval(async () => {
       const bid = state.currentBoardId;
@@ -2166,7 +2563,6 @@ function startShogiApp(Backend) {
       } catch (_) {}
     }, 4000);
 
-    // 1秒ごとに相手の生存チェックとカウントダウン表示
     setInterval(() => {
       const bid = state.currentBoardId;
       const banner = $('gameDisconnectBanner');
@@ -2175,7 +2571,7 @@ function startShogiApp(Backend) {
         return;
       }
       const b = state.boards[bid];
-      if (!b || b.status !== 'playing') {
+      if (!b || b.status !== 'playing' || isCpuMatch(b)) {
         banner.style.display = 'none';
         return;
       }
@@ -2255,7 +2651,7 @@ function startShogiApp(Backend) {
     }
   }
 
-  // --- §5.4 棋譜モード（棋譜ビューア） ---
+  // --- 棋譜モード（棋譜ビューア） ---
   function openKifuViewer(kifu) {
     state.viewerKifu = kifu;
     state.viewerStates = ShogiEngine.replayStates(kifu.startState, kifu.moves || []);
@@ -2283,7 +2679,6 @@ function startShogiApp(Backend) {
     scrollEl.innerHTML = '';
     const moves = (state.viewerKifu && state.viewerKifu.moves) || [];
 
-    // 開始局面（0手目）行
     const zeroRow = document.createElement('div');
     zeroRow.className = 'kifu-row';
     zeroRow.innerHTML = `<div class="kifu-num">0</div><div class="kifu-cell" data-step="0" style="grid-column: span 2; color:#666;">開始局面</div>`;
@@ -2323,6 +2718,8 @@ function startShogiApp(Backend) {
       flipped: false,
       viewerSide: 's',
       lastMoveTo: lastM ? lastM.to : -1,
+      animateTo: lastM ? lastM.to : -1,
+      animatePromoted: Boolean(lastM && lastM.promote),
       selectedIdx: -1,
       legalTargets: null,
       checkSide: sCheck ? 's' : (gCheck ? 'g' : null),
@@ -2333,7 +2730,6 @@ function startShogiApp(Backend) {
       ? `${idx}手目 ／ 全${moves.length}手（${lastM.text}）`
       : `0手目 ／ 全${moves.length}手（開始局面）`;
 
-    // ハイライト＆自動スクロール
     const cells = $('viewerKifuScroll').querySelectorAll('.kifu-cell');
     cells.forEach((c) => {
       const active = Number(c.dataset.step) === idx;
@@ -2341,7 +2737,6 @@ function startShogiApp(Backend) {
       if (active) c.scrollIntoView({ block: 'nearest' });
     });
 
-    // 「ここから開始！」ボタンの有効判定
     const hasKings = ShogiEngine.hasBothKings(st.board);
     const btnStart = $('btnStartFromHere');
     const noteEl = $('branchNote');
@@ -2366,7 +2761,6 @@ function startShogiApp(Backend) {
     const st = state.viewerStates[idx];
     if (!ShogiEngine.hasBothKings(st.board)) return;
 
-    // 空き盤を探す
     const emptyBid = BOARD_IDS.find((bid) => {
       const b = state.boards[bid];
       return !b || b.status === 'empty';
@@ -2376,7 +2770,7 @@ function startShogiApp(Backend) {
       return;
     }
 
-    const turnSide = st.turn; // 次に指す側
+    const turnSide = st.turn;
     const inheritedMoves = (kifu.moves || []).slice(0, idx);
     const baseStart = kifu.startState ? ShogiEngine.cloneState(kifu.startState) : ShogiEngine.createInitialState();
     const fromLabel = `▲${kifu.senteName} vs △${kifu.goteName}`;
@@ -2386,6 +2780,7 @@ function startShogiApp(Backend) {
     state.optimisticSeatUntil[emptyBid] = now + 5000;
     state.currentBoardId = emptyBid;
     state.selection = null;
+    state.optimisticMove = null;
     state.shownResultKey = null;
 
     const newDoc = {
@@ -2425,7 +2820,6 @@ function startShogiApp(Backend) {
         }
         tx.set(ref, newDoc);
       });
-      if (Backend.onLocalWaiting) Backend.onLocalWaiting(emptyBid);
     } catch (err) {
       delete state.optimisticSeatUntil[emptyBid];
       alert(err.message || '途中開始に失敗しました');
@@ -2433,7 +2827,6 @@ function startShogiApp(Backend) {
     }
   }
 
-  // --- ユーティリティ ---
   function escapeHtml(s) {
     return String(s || '')
       .replace(/&/g, '&amp;')
@@ -2442,7 +2835,6 @@ function startShogiApp(Backend) {
       .replace(/"/g, '&quot;');
   }
 
-  // --- UI イベント配線 ---
   function bindEvents() {
     $('headerUserBtn').onclick = () => openNameModal(Boolean(state.userName));
     $('btnCancelName').onclick = () => closeNameModal();
@@ -2487,7 +2879,7 @@ function startShogiApp(Backend) {
     $('btnBackLobby').onclick = async () => {
       const bid = state.currentBoardId;
       const b = bid && state.boards[bid];
-      if (b && b.status === 'playing') {
+      if (b && b.status === 'playing' && !isCpuMatch(b)) {
         const ok = await askConfirmModal(
           'ロビーへ戻る確認',
           '離席すると通信切れで負けになります。ロビーへ戻りますか？',
@@ -2528,7 +2920,6 @@ function startShogiApp(Backend) {
     $('btnStartFromHere').onclick = () => startGameFromViewerPosition();
   }
 
-  // --- 初期化 ---
   async function init() {
     $('modeTag').textContent = Backend.modeLabel;
     bindEvents();
@@ -2542,7 +2933,6 @@ function startShogiApp(Backend) {
 
     await ensureBoardsExist();
 
-    // ユーザードキュメント確保＆リアルタイム購読
     const userRef = Backend.db.collection('shogi_users').doc(state.uid);
     const uSnap = await userRef.get();
     if (!uSnap.exists) {
@@ -2571,14 +2961,12 @@ function startShogiApp(Backend) {
     }
     renderHeader();
 
-    // 5盤のリアルタイム購読
     Backend.db.collection('shogi_boards').onSnapshot((snap) => {
       snap.forEach((doc) => {
         const bid = doc.id;
         if (!BOARD_IDS.includes(bid)) return;
         const incoming = doc.data();
         const guardUntil = state.optimisticSeatUntil[bid] || 0;
-        // §7.2 着席直後の古い empty スナップショット無視ガード
         if (incoming.status === 'empty' && Date.now() < guardUntil) {
           return;
         }
@@ -2589,7 +2977,6 @@ function startShogiApp(Backend) {
         const prev = state.boards[bid];
         state.boards[bid] = incoming;
 
-        // 相手の手が指された時の音
         if (
           state.currentBoardId === bid &&
           prev &&
@@ -2607,7 +2994,6 @@ function startShogiApp(Backend) {
           }
         }
 
-        // 終局後処理（finisherUid 本人のみ）
         if (incoming.status === 'finished' && !incoming.statsDone && incoming.finisherUid === state.uid) {
           runPostFinishIfNeeded(bid, incoming);
         }
@@ -2619,7 +3005,6 @@ function startShogiApp(Backend) {
       }
     });
 
-    // 棋譜一覧のリアルタイム購読（新しい順）
     Backend.db.collection('shogi_kifu').orderBy('date', 'desc').limit(100).onSnapshot((snap) => {
       const arr = [];
       snap.forEach((doc) => {
@@ -2630,6 +3015,7 @@ function startShogiApp(Backend) {
     });
 
     startPresenceLoop();
+    startCpuLoop();
   }
 
   init();
