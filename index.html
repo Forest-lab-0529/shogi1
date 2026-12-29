@@ -4,6 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>オンライン将棋</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1f4d2e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="将棋">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin:0; padding:0; }
@@ -67,9 +74,10 @@
   .handRow { display:flex; align-items:center; gap:6px; min-height:46px; padding:4px 2px; }
   .handRow .hLabel { font-size:12px; color:#77644a; width:64px; flex:none; line-height:1.3; }
   .handPieces { display:flex; gap:5px; flex-wrap:wrap; }
-  .handPiece { background:#f3d9a4; border:1.5px solid #b5894a; border-radius:8px; padding:6px 9px; font-size:17px; font-weight:700; position:relative; user-select:none; touch-action:none; }
-  .handPiece .cnt { font-size:11px; color:#c0392b; font-weight:900; margin-left:2px; }
-  .handPiece.selected { background:#ffcf5e; outline:3px solid #e67e22; }
+  .handPiece { width:38px; height:43px; position:relative; user-select:none; touch-action:none; transition:transform .12s ease, filter .12s ease; }
+  .handPiece svg { width:100%; height:100%; display:block; filter:drop-shadow(0 1px 1px rgba(80,50,10,.35)); }
+  .handPiece .cnt { position:absolute; right:-5px; bottom:-5px; background:#c0392b; color:#fff; border-radius:999px; padding:0 5px; font-size:11px; font-weight:900; }
+  .handPiece.selected { filter:drop-shadow(0 0 5px #e67e22); transform:scale(1.14); }
   .handPiece.mine { cursor:pointer; }
 
   #boardWrap { position:relative; width:min(94vw,470px); margin:2px auto; }
@@ -78,15 +86,28 @@
   .cell.target::after { content:""; width:34%; height:30%; border-radius:50%; background:rgba(46,139,87,.55); position:absolute; }
   .cell.targetCapture::after { content:""; width:78%; height:72%; border-radius:50%; background:transparent; border:4px solid rgba(192,57,43,.65); position:absolute; }
   .cell.lastMove { background:rgba(255,160,60,.45); }
-  .piece { font-size:clamp(19px, 6.4vw, 30px); font-weight:800; color:#2b2118; line-height:1; pointer-events:none; text-shadow:0 1px 0 #fff8; display:flex; align-items:center; justify-content:center; width:100%; height:100%; text-align:center; }
-  .piece.two { font-size:clamp(10px, 3.3vw, 16px); letter-spacing:-1.5px; }
+  .piece { pointer-events:none; display:flex; align-items:center; justify-content:center; width:90%; height:96%; transition:transform .12s ease, filter .12s ease; }
+  .piece svg { width:100%; height:100%; display:block; filter:drop-shadow(0 1px 1px rgba(80,50,10,.35)); }
+  .pk { font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif; font-size:56px; font-weight:700; text-anchor:middle; }
+  .pk.two { font-size:36px; }
   .piece.gote { transform: rotate(180deg); }
-  .piece.promoted { color:#c0392b; }
-  .piece.selected { filter:drop-shadow(0 0 5px #e67e22); transform: scale(1.18); }
-  .piece.gote.selected { transform: rotate(180deg) scale(1.18); }
+  .piece.selected { filter:drop-shadow(0 0 5px #e67e22); transform: scale(1.16); }
+  .piece.gote.selected { transform: rotate(180deg) scale(1.16); }
   .piece.kingInCheck { animation:kingBlink .6s infinite; }
   @keyframes kingBlink { 0%,100%{ filter:none; } 50%{ filter:drop-shadow(0 0 7px red) brightness(1.4); } }
-  #dragGhost { position:fixed; z-index:60; font-size:34px; font-weight:800; pointer-events:none; display:none; transform:translate(-50%,-55%); text-shadow:0 2px 6px rgba(0,0,0,.4); }
+  .piece.landed { animation:landed .3s ease; }
+  .piece.gote.landed { animation:landedGote .3s ease; }
+  @keyframes landed { 0%{ transform:scale(1.3); } 60%{ transform:scale(.93); } 100%{ transform:scale(1); } }
+  @keyframes landedGote { 0%{ transform:rotate(180deg) scale(1.3); } 60%{ transform:rotate(180deg) scale(.93); } 100%{ transform:rotate(180deg) scale(1); } }
+  .cell.captureFlash { animation:captureFlash .45s ease; }
+  @keyframes captureFlash { 0%{ box-shadow:inset 0 0 0 4px rgba(192,57,43,.9); } 100%{ box-shadow:inset 0 0 0 0 rgba(192,57,43,0); } }
+  .moveGhost { position:fixed; z-index:55; pointer-events:none; transition:transform .26s ease-in-out; }
+  #dragGhost { position:fixed; z-index:60; width:52px; height:58px; pointer-events:none; display:none; transform:translate(-50%,-55%); filter:drop-shadow(0 4px 6px rgba(0,0,0,.4)); }
+  #dragGhost svg { width:100%; height:100%; display:block; }
+  @media (prefers-reduced-motion: reduce){
+    .piece, .handPiece, .moveGhost { transition:none; }
+    .piece.landed, .piece.gote.landed, .cell.captureFlash { animation:none; }
+  }
 
   #gameBtns { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; justify-content:center; }
   #moveInfo { text-align:center; font-size:13px; color:#77644a; margin-top:8px; }
@@ -126,6 +147,10 @@
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="woodGrad" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#fbe8bb"/><stop offset=".55" stop-color="#f3d9a4"/><stop offset="1" stop-color="#e2ba72"/>
+</linearGradient></defs></svg>
 
 <div id="userBar">
   <span class="appTitle">♟ オンライン将棋</span>
@@ -165,6 +190,7 @@
     <button class="btn btnDanger hidden" id="resignBtn">投了する</button>
     <button class="btn btnGhost hidden" id="leaveWaitingBtn">席を外す</button>
   </div>
+  <div id="cpuWaitBox" class="hidden"></div>
 </div>
 
 <!-- ============ KIFU VIEWER ============ -->
@@ -692,6 +718,56 @@ function scheduleFinishedClear(boardId){
 <script>
 "use strict";
 /* ================= 盤面描画（対局・棋譜ビューア共用） ================= */
+/* 駒アイコン：五角形の駒形＋木目グラデーション＋漢字をSVGで生成する */
+function pieceSVG(type, side){
+  var kanji = (type==="OU") ? (side==="s" ? "王" : "玉") : PIECE_KANJI[type];
+  var fill = DEMOTE_MAP[type] ? "#c0392b" : "#2b2118";
+  var text;
+  if(kanji.length >= 2){
+    text = '<text x="50" y="50" class="pk two" fill="' + fill + '">' +
+      '<tspan x="50" dy="0">' + kanji[0] + '</tspan><tspan x="50" dy="37">' + kanji[1] + '</tspan></text>';
+  } else {
+    text = '<text x="50" y="80" class="pk" fill="' + fill + '">' + kanji + '</text>';
+  }
+  return '<svg viewBox="0 0 100 112" aria-hidden="true">' +
+    '<polygon points="50,3 89,29 95,109 5,109 11,29" fill="url(#woodGrad)" stroke="#7a5220" stroke-width="3" stroke-linejoin="round"/>' +
+    text + '</svg>';
+}
+/* 指し手アニメーション：駒が滑って移動し、着地で跳ねる。取ったときはマスが光る */
+function animateLastMove(boardEl, move){
+  if(!boardEl || !move) return;
+  var toCell = boardEl.querySelector('.cell[data-idx="' + move.to + '"]');
+  if(!toCell) return;
+  var pieceEl = toCell.querySelector(".piece");
+  if(move.captured) toCell.classList.add("captureFlash");
+  if(move.drop || move.from < 0){
+    if(pieceEl) pieceEl.classList.add("landed");
+    return;
+  }
+  var fromCell = boardEl.querySelector('.cell[data-idx="' + move.from + '"]');
+  if(!fromCell || !pieceEl){ if(pieceEl) pieceEl.classList.add("landed"); return; }
+  var fr = fromCell.getBoundingClientRect(), tr = toCell.getBoundingClientRect();
+  if(!fr.width || !tr.width){ pieceEl.classList.add("landed"); return; }
+  var ghost = pieceEl.cloneNode(true);
+  var rot = pieceEl.classList.contains("gote") ? " rotate(180deg)" : "";
+  ghost.classList.add("moveGhost");
+  ghost.classList.remove("selected", "kingInCheck");
+  ghost.style.left = fr.left + "px";
+  ghost.style.top = fr.top + "px";
+  ghost.style.width = fr.width + "px";
+  ghost.style.height = fr.height + "px";
+  ghost.style.transform = "translate(0,0)" + rot;
+  document.body.appendChild(ghost);
+  pieceEl.style.visibility = "hidden";
+  requestAnimationFrame(function(){
+    ghost.style.transform = "translate(" + (tr.left - fr.left) + "px," + (tr.top - fr.top) + "px)" + rot;
+  });
+  setTimeout(function(){
+    if(ghost.parentNode) ghost.parentNode.removeChild(ghost);
+    pieceEl.style.visibility = "";
+    pieceEl.classList.add("landed");
+  }, 280);
+}
 function renderInto(boardEl, state, opts){
   opts = opts || {};
   var flip = !!opts.flip;
@@ -714,7 +790,7 @@ function renderInto(boardEl, state, opts){
         var sp = document.createElement("span");
         var side = ownerOf(c), type = typeOf(c);
         sp.className = "piece" + (side!==viewSide ? " gote" : "") + (DEMOTE_MAP[type] ? " promoted" : "") + (PIECE_KANJI[type].length>=2 ? " two" : "");
-        sp.textContent = (type==="OU") ? (side==="s" ? "王" : "玉") : PIECE_KANJI[type];
+        sp.innerHTML = pieceSVG(type, side);
         if(opts.selectedIdx===idx) sp.classList.add("selected");
         if(checkSide===side && type==="OU") sp.classList.add("kingInCheck");
         cell.appendChild(sp);
@@ -733,7 +809,7 @@ function renderHand(el, state, side, opts){
     var d = document.createElement("div");
     d.className = "handPiece" + (opts.selectable ? " mine" : "") + (opts.selectedType===t ? " selected" : "");
     d.dataset.htype = t;
-    d.innerHTML = PIECE_KANJI[t] + (n>1 ? '<span class="cnt">×'+n+'</span>' : "");
+    d.innerHTML = pieceSVG(t, side) + (n>1 ? '<span class="cnt">×'+n+'</span>' : "");
     el.appendChild(d);
   });
   if(!el.children.length) el.innerHTML = '<span style="font-size:12px;color:#aa9a7d;">なし</span>';
@@ -868,9 +944,11 @@ function renderGame(){
       }
     }
   }
+  var pendingAnimMove = null;
   if(moves.length!==lastSeenMoveCount){
     if(lastSeenMoveCount>=0 && d.status==="playing"){
       if(inChk) soundCheck(); else soundMove();
+      if(moves.length>lastSeenMoveCount) pendingAnimMove = moves[moves.length-1];
     }
     lastSeenMoveCount = moves.length;
   }
@@ -902,6 +980,7 @@ function renderGame(){
     lastTo: moves.length ? moves[moves.length-1].to : -1,
     checkSide: inChk ? state.turn : null
   });
+  if(pendingAnimMove) animateLastMove($("board"), pendingAnimMove);
   var oppSide = opp(myViewSide);
   $("oppHandLabel").textContent = (oppSide==="s" ? "▲" : "△") + (sideName(d,oppSide)||"相手") + " の持ち駒";
   $("myHandLabel").textContent = (myViewSide==="s" ? "▲" : "△") + (sideName(d,myViewSide)||"自分") + " の持ち駒";
@@ -1172,7 +1251,7 @@ $("confirmYes").addEventListener("click", function(){ $("confirmModal").classLis
       var gh = $("dragGhost");
       var state = docToState(currentBoard);
       var t = typeOf(state.board[sel.idx]);
-      gh.textContent = t==="OU" ? (myViewSide==="s"?"王":"玉") : PIECE_KANJI[t];
+      gh.innerHTML = pieceSVG(t, myViewSide);
       gh.style.display = "block";
     }
     if(drag.active){ var gh2 = $("dragGhost"); gh2.style.left = e.clientX+"px"; gh2.style.top = e.clientY+"px"; }
@@ -1204,7 +1283,7 @@ $("confirmYes").addEventListener("click", function(){ $("confirmModal").classLis
     var dx = e.clientX-handDrag.startX, dy = e.clientY-handDrag.startY;
     if(!handDrag.active && Math.hypot(dx,dy) > 12){
       handDrag.active = true;
-      var gh = $("dragGhost"); gh.textContent = PIECE_KANJI[sel.type]; gh.style.display = "block";
+      var gh = $("dragGhost"); gh.innerHTML = pieceSVG(sel.type, myViewSide); gh.style.display = "block";
     }
     if(handDrag.active){ var gh2 = $("dragGhost"); gh2.style.left = e.clientX+"px"; gh2.style.top = e.clientY+"px"; }
   });
@@ -1271,12 +1350,15 @@ function buildKifuMovesList(){
     });
   });
 }
+var viewerPrevIdx = -1;
 function renderViewer(){
   if(!viewer) return;
   var st = viewer.states[viewer.idx];
   var moves = viewer.kifu.moves || [];
   renderInto($("board2"), st, { flip:false, lastTo: viewer.idx>0 ? moves[viewer.idx-1].to : -1,
     checkSide: isInCheck(st, st.turn) ? st.turn : null });
+  if(viewer.idx === viewerPrevIdx + 1 && viewer.idx > 0) animateLastMove($("board2"), moves[viewer.idx-1]);
+  viewerPrevIdx = viewer.idx;
   renderHand($("vOppHand"), st, "g", {});
   renderHand($("vMyHand"), st, "s", {});
   $("viewerPos").textContent = viewer.idx + "手目 ／ 全" + moves.length + "手";
@@ -1323,11 +1405,19 @@ $("startFromHereBtn").addEventListener("click", function(){
 
 /* ================= 起動 ================= */
 initFirebase();
+
+/* PWA: ホーム画面に追加してアプリのように使えるようにする */
+if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){
+  window.addEventListener("load", function(){
+    navigator.serviceWorker.register("sw.js").catch(function(){});
+  });
+}
 </script>
 <script>
 "use strict";
 /* ================= CPU対戦 =================
-   あなたが盤に座ると約3秒後にCPUが空き席に座る（ロビーで自動参加のON/OFFと強さを選択）。
+   オンライン対戦が主。盤に座って相手を待っている画面で「CPUと対戦する」を
+   選んだときだけ、レベルを選んでCPUが空き席に座る（自動参加はしない）。
    強さは探索の深さと読みの質で段階を付ける。「弱い」は従来のランダム指し。
    CPUの手は、座っている本人のブラウザが計算して書き込む。 */
 (function(){
@@ -1340,21 +1430,15 @@ initFirebase();
     { id:"saikyo",    label:"最強" },
     { id:"kami",      label:"神" }
   ];
-  var waitSince = {}, moveDue = {}, moving = {}, lastSeenWrite = {};
+  var moveDue = {}, moving = {}, lastSeenWrite = {};
 
   /* 選択状態はメモリにも持つ。localStorage が使えない環境でも選択が効くように */
-  var curLevel = "yowai", curOn = true;
+  var curLevel = "yowai";
   try{ curLevel = localStorage.getItem("shogi_cpu_level") || "yowai"; }catch(e){}
-  try{ curOn = localStorage.getItem("shogi_cpu_on") !== "0"; }catch(e){}
   function cpuLevel(){ return curLevel; }
-  function cpuOn(){ return curOn; }
   function setCpuLevel(id){
     curLevel = id;
     try{ localStorage.setItem("shogi_cpu_level", id); }catch(e){}
-  }
-  function setCpuOn(on){
-    curOn = !!on;
-    try{ localStorage.setItem("shogi_cpu_on", on ? "1" : "0"); }catch(e){}
   }
   function levelLabel(id){
     for(var i=0;i<LEVELS.length;i++) if(LEVELS[i].id===id) return LEVELS[i].label;
@@ -1366,26 +1450,19 @@ initFirebase();
     return null;
   }
 
-  /* ---------- ロビーのCPU設定UI ---------- */
-  function buildCpuUI(){
-    var boards = document.getElementById("boards");
-    if(!boards || document.getElementById("cpuBox")) return;
-    var box = document.createElement("div");
-    box.id = "cpuBox";
-    box.style.cssText = "background:#fff;border:1px solid #d8c9a3;border-radius:12px;padding:10px 12px;margin:10px 0;";
-    var html = '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">' +
-      '<b>🤖 CPU対戦</b>' +
-      '<label style="font-size:13px;"><input type="checkbox" id="cpuOnToggle"> 自動で参加</label></div>' +
-      '<div id="cpuLevelBtns" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">';
+  /* ---------- 待機画面のCPU対戦パネル ---------- */
+  function buildCpuWaitUI(){
+    var box = document.getElementById("cpuWaitBox");
+    if(!box || box.dataset.built) return;
+    box.dataset.built = "1";
+    box.style.cssText = "background:#fff;border:1px solid #d8c9a3;border-radius:12px;padding:12px;margin:12px auto;max-width:470px;text-align:center;";
+    var html = '<div style="font-size:14px;color:#77644a;margin-bottom:8px;">相手が来るまで待つか、CPUと対戦できます</div>' +
+      '<div id="cpuLevelBtns" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-bottom:10px;">';
     LEVELS.forEach(function(lv){
       html += '<button type="button" class="cpuLvBtn" data-level="' + lv.id + '" style="padding:6px 12px;border-radius:999px;border:1px solid #b39b5e;background:#fdf6e3;cursor:pointer;font-size:14px;">' + lv.label + '</button>';
     });
-    html += '</div><p class="emptyNote" style="margin:8px 0 0;">盤に座ると約3秒後にCPUが相手として座ります。人同士で対戦するときは「自動で参加」を切ってください。</p>';
+    html += '</div><button type="button" id="cpuStartBtn" style="padding:10px 22px;border-radius:999px;border:none;background:#1f4d2e;color:#fff;font-size:16px;font-weight:bold;cursor:pointer;">🤖 CPUと対戦する</button>';
     box.innerHTML = html;
-    boards.parentNode.insertBefore(box, boards.nextSibling);
-    var toggle = box.querySelector("#cpuOnToggle");
-    toggle.checked = cpuOn();
-    toggle.addEventListener("change", function(){ setCpuOn(toggle.checked); });
     function paint(){
       var cur = cpuLevel();
       box.querySelectorAll(".cpuLvBtn").forEach(function(b){
@@ -1401,9 +1478,19 @@ initFirebase();
         paint();
       });
     });
+    box.querySelector("#cpuStartBtn").addEventListener("click", function(){
+      if(currentBoardId) joinBoard(currentBoardId);
+    });
     paint();
   }
-  buildCpuUI();
+  buildCpuWaitUI();
+  function updateCpuPanel(){
+    var box = document.getElementById("cpuWaitBox");
+    if(!box) return;
+    var d = currentBoard;
+    var show = !!(d && currentBoardId && d.status==="waiting" && mySideIn(d) && !(d.sente && d.gote));
+    box.classList.toggle("hidden", !show);
+  }
 
   /* ---------- 局面評価と探索 ---------- */
   var VAL = { FU:100, KY:300, KE:320, GI:450, KI:550, KA:800, HI:1000,
@@ -1611,14 +1698,10 @@ initFirebase();
   }
   setInterval(function(){
     if(!myUid || !db) return;
+    updateCpuPanel();
     BOARD_IDS.forEach(function(boardId){
       var d = boardsData[boardId];
-      if(!d){ delete waitSince[boardId]; return; }
-      /* 着席待ち：自分が座っていて相手が空きなら、3秒後にCPUが座る */
-      if(cpuOn() && d.status==="waiting" && mySideIn(d) && !(d.sente && d.gote)){
-        if(!waitSince[boardId]) waitSince[boardId] = Date.now();
-        else if(Date.now() - waitSince[boardId] >= 3000){ delete waitSince[boardId]; joinBoard(boardId); }
-      } else delete waitSince[boardId];
+      if(!d) return;
       /* CPUの生存確認と指し手（自分の対局だけ） */
       var cs = cpuSideIn(d);
       if(cs && mySideIn(d) && (d.status==="playing" || d.status==="waiting")){
