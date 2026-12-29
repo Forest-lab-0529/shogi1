@@ -642,25 +642,26 @@ function sitBoard(boardId, startPayload){
           winner:null, winnerName:null, winReason:null, finisherUid:null, createdAt: Date.now() };
         doc[starterSide==="s" ? "sente" : "gote"] = { uid: myUid, name: myName };
         tx.set(ref, doc);
-        var pres = { senteSeen:0, goteSeen:0, senteLeft:false, goteLeft:false };
-        pres[starterSide==="s" ? "senteSeen" : "goteSeen"] = Date.now();
-        tx.set(presenceRef(boardId), pres);
-        return "seated";
+        return { result:"seated", side:starterSide };
       }
       if(d.status==="waiting"){
         var freeSide = d.sente ? "g" : "s";
         var upd = { status:"playing" };
         upd[freeSide==="s" ? "sente" : "gote"] = { uid: myUid, name: myName };
         tx.update(ref, upd);
-        var pupd = { senteLeft:false, goteLeft:false };
-        pupd[freeSide==="s" ? "senteSeen" : "goteSeen"] = Date.now();
-        tx.set(presenceRef(boardId), pupd, { merge:true });
-        return "joined";
+        return { result:"joined", side:freeSide };
       }
       throw new Error("対戦中です");
     });
-  }).then(function(){
-    /* 画面は既に開いている */
+  }).then(function(r){
+    /* 画面は既に開いている。プレゼンス初期化は失敗しても対局を止めないよう別書き込みにする
+       （Firestoreルールで shogi_presence が許可されていないと、同じトランザクションだと着席ごと失敗する） */
+    if(r && r.side){
+      var pres = { senteLeft:false, goteLeft:false };
+      if(r.result==="seated"){ pres.senteSeen = 0; pres.goteSeen = 0; }
+      pres[r.side==="s" ? "senteSeen" : "goteSeen"] = Date.now();
+      presenceRef(boardId).set(pres, { merge:true }).catch(function(){});
+    }
   }).catch(function(e){ alert(e.message || "座れませんでした"); goLobby(); });
 }
 function clearBoard(boardId){
@@ -1097,12 +1098,14 @@ function claimDisconnectWin(){
   var boardId = currentBoardId, d0 = currentBoard, mine = mySideIn(d0);
   if(!mine || !d0 || d0.status!=="playing") return;
   var ref = boardRef(boardId);
-  db.runTransaction(function(tx){
-    return tx.get(ref).then(function(snap){
-      var d = snap.data();
-      if(!d || d.status!=="playing") return false;
-      return tx.get(presenceRef(boardId)).then(function(psnap){
-        var p = psnap.exists ? psnap.data() : null;
+  /* プレゼンス読み取りはトランザクションの外で（ルール未許可でも申告処理自体は壊れないように） */
+  presenceRef(boardId).get().then(function(psnap){
+    return psnap.exists ? psnap.data() : null;
+  }).catch(function(){ return null; }).then(function(p){
+    return db.runTransaction(function(tx){
+      return tx.get(ref).then(function(snap){
+        var d = snap.data();
+        if(!d || d.status!=="playing") return false;
         var os = opp(mine);
         var oppSeen = p ? (os==="s" ? p.senteSeen : p.goteSeen) : (os==="s" ? d.senteSeen : d.goteSeen);
         var oppLeft = p ? (os==="s" ? p.senteLeft : p.goteLeft) : (os==="s" ? d.senteLeft : d.goteLeft);
@@ -1547,10 +1550,13 @@ initFirebase();
         var upd = { status:"playing" };
         upd[freeSide==="s" ? "sente" : "gote"] = { uid:CPU.uid, name:"CPU（" + levelLabel(cpuLevel()) + "）" };
         tx.update(ref, upd);
-        var pupd = { senteLeft:false, goteLeft:false };
-        pupd[freeSide==="s" ? "senteSeen" : "goteSeen"] = Date.now();
-        tx.set(presenceRef(boardId), pupd, { merge:true });
+        return freeSide;
       });
+    }).then(function(freeSide){
+      if(!freeSide) return;
+      var pupd = { senteLeft:false, goteLeft:false };
+      pupd[freeSide==="s" ? "senteSeen" : "goteSeen"] = Date.now();
+      presenceRef(boardId).set(pupd, { merge:true }).catch(function(){});
     }).catch(function(){});
   }
   function cpuMove(boardId){
